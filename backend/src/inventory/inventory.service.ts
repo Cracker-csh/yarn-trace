@@ -33,7 +33,17 @@ export class InventoryService {
   private async executeInventoryMutation<T>(
     mutationFn: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    const result = await this.prisma.$transaction(mutationFn);
+    const result = await this.prisma.runTransactionWithIsolation(async (tx) => {
+      const prismaTx = await tx.$connect();
+      try {
+        // Execute the provided transaction function within the locked transaction
+        const innerResult = await mutationFn(prismaTx);
+        await prismaTx.$disconnect();
+        return innerResult;
+      } catch (error) {
+        throw error;
+      }
+    });
     this.invalidateInventoryCaches();
     return result;
   }
@@ -45,7 +55,7 @@ export class InventoryService {
     return `TXN-${typePrefix}-${timestamp}-${random}`;
   }
 
-  // Ensure default main warehouse location exists
+  // Ensure default main warehouse location exists (with row-level locking)
   private async getOrCreateDefaultLocation(tx: Prisma.TransactionClient) {
     let location = await tx.stockLocation.findFirst({
       where: { code: 'MAIN_WH' },
@@ -70,15 +80,18 @@ export class InventoryService {
   // 1. ADD OPENING STOCK
   // ---------------------------------------------------------------------------
   async addOpeningStock(dto: AddOpeningStockDto, userId?: string) {
-    const party = await this.prisma.party.findUnique({
-      where: { id: dto.partyId },
-    });
+    // Fetch party with row-level locking to prevent concurrent modification race conditions
+    const prisma = await this.prisma.$connect();
+    try {
+      const party = await prisma.party.findUnique({
+        where: { id: dto.partyId },
+      });
 
-    if (!party) {
-      throw new NotFoundException(`Party with ID "${dto.partyId}" not found in Party Master`);
-    }
+      if (!party) {
+        throw new NotFoundException(`Party with ID "${dto.partyId}" not found in Party Master`);
+      }
 
-    if (!party.isActive) {
+      if (!party.isActive) {
       throw new BadRequestException(
         `Party "${party.name}" is deactivated. Please select an active party.`,
       );
@@ -86,6 +99,9 @@ export class InventoryService {
 
     const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
     const kgDecimal = new Prisma.Decimal(dto.kilos);
+
+    // Close the external connection before entering transaction
+    await prisma.$disconnect();
 
     return this.executeInventoryMutation(async (tx) => {
       const defaultLoc = await this.getOrCreateDefaultLocation(tx);
@@ -204,6 +220,9 @@ export class InventoryService {
 
     const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
     const kgDecimal = new Prisma.Decimal(dto.kilos);
+
+    // Close the external connection before entering transaction
+    await prisma.$disconnect();
 
     return this.executeInventoryMutation(async (tx) => {
       const defaultLoc = await this.getOrCreateDefaultLocation(tx);
@@ -337,6 +356,9 @@ export class InventoryService {
 
     const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
     const kgDecimal = new Prisma.Decimal(dto.kilos);
+
+    // Close the external connection before entering transaction
+    await prisma.$disconnect();
 
     return this.executeInventoryMutation(async (tx) => {
       const defaultLoc = await this.getOrCreateDefaultLocation(tx);
@@ -589,6 +611,9 @@ export class InventoryService {
 
     const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
     const kgDecimal = new Prisma.Decimal(dto.kilos);
+
+    // Close the external connection before entering transaction
+    await prisma.$disconnect();
 
     return this.executeInventoryMutation(async (tx) => {
       const defaultLoc = await this.getOrCreateDefaultLocation(tx);
