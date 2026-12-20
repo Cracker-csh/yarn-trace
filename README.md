@@ -1,7 +1,11 @@
 <div align="center">
 
-<!-- Animated Header Banner -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=1,12,24,30&height=230&section=header&text=YarnTrace&fontSize=70&fontAlignY=36&desc=Enterprise%20Yarn%20Inventory%20%26%20Production%20Traceability%20System&descFontSize=19&descAlignY=62" width="100%" alt="YarnTrace Banner" />
+  <a href="https://github.com/bhumitsoni20/YarnTrace">
+    <img src="frontend/public/logo-card.png" alt="YarnTrace Enterprise Logo" width="280" />
+  </a>
+
+  <p><strong>Enterprise Yarn Inventory & Production Traceability System</strong></p>
+  <p><i>Precision Yarn Stock Accounting • Multi-Team Floor Consumptions • Two-Way Traceability</i></p>
 
 <!-- Dynamic Animated Typing SVG -->
 <p align="center">
