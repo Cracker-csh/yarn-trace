@@ -9,7 +9,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
-import { InventoryService } from './inventory.service';
+import { StockService } from '../stock/stock.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermission } from '../common/decorators/permissions.decorator';
@@ -37,13 +37,13 @@ interface AuthenticatedRequest extends Request {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('inventory')
 export class InventoryController {
-  constructor(private readonly inventoryService: InventoryService) {}
+  constructor(private readonly stockService: StockService) {}
 
   @Get('summary')
   @RequirePermission('inventory.view', 'view_inventory')
   @ApiOperation({ summary: 'Get aggregated real-time stock balances, total KG, bags, active lots count' })
   async getStockSummary() {
-    const data = await this.inventoryService.getStockSummary();
+    const data = await this.stockService.getStockSummary();
     return {
       message: 'Stock summary retrieved successfully',
       data,
@@ -54,7 +54,7 @@ export class InventoryController {
   @RequirePermission('inventory.view', 'view_inventory')
   @ApiOperation({ summary: 'Get derived lot-wise stock ledger (Total In, Issued, Returned, Retired, Sold, Current Balance)' })
   async getLots(@Query() filter: InventoryFilterDto) {
-    const data = await this.inventoryService.getLots(filter);
+    const data = await this.stockService.getLots(filter);
     return {
       message: 'Lot-wise stock balances retrieved successfully',
       data,
@@ -65,7 +65,7 @@ export class InventoryController {
   @RequirePermission('inventory.view', 'view_inventory')
   @ApiOperation({ summary: 'Get paginated and filtered transaction ledger' })
   async getTransactions(@Query() filter: InventoryFilterDto) {
-    const data = await this.inventoryService.getTransactions(filter);
+    const data = await this.stockService.getTransactions(filter);
     return {
       message: 'Inventory transactions retrieved successfully',
       data,
@@ -81,10 +81,7 @@ export class InventoryController {
     @Query('poNumber') poNumber?: string,
     @Query('includeArchived') includeArchived?: string,
   ) {
-    const data = await this.inventoryService.getPoRequirements(
-      poNumber,
-      includeArchived === 'true',
-    );
+    const data = await this.stockService.getPoRequirements(poNumber, (includeArchived && includeArchived === 'true'));
     return {
       message: 'PO yarn requirements retrieved successfully',
       data,
@@ -96,7 +93,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Record Opening Stock transaction (creates baseline stock ledger entry)' })
   async addOpeningStock(@Body() dto: AddOpeningStockDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.addOpeningStock(dto, userId);
+    const data = await this.stockService.addOpeningStock(dto, userId);
     return {
       message: 'Opening stock recorded successfully',
       data,
@@ -108,7 +105,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Record Received / Inward yarn stock from supplier' })
   async receiveStock(@Body() dto: ReceiveStockDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.receiveStock(dto, userId);
+    const data = await this.stockService.receiveStock(dto, userId);
     return {
       message: 'Inward yarn stock received successfully',
       data,
@@ -120,7 +117,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Issue yarn to production floor (enforces 103% PO rule & negative stock prevention)' })
   async issueStock(@Body() dto: IssueStockDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.issueStock(dto, userId);
+    const data = await this.stockService.issueStock(dto, userId);
     return {
       message: 'Yarn issued to production successfully',
       data,
@@ -132,7 +129,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Return issued yarn back into Main Stock from production' })
   async returnStock(@Body() dto: ReturnStockDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.returnStock(dto, userId);
+    const data = await this.stockService.returnStock(dto, userId);
     return {
       message: 'Yarn returned to stock successfully',
       data,
@@ -144,7 +141,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Retire / write-off damaged or contaminated yarn (requires mandatory reason)' })
   async retireStock(@Body() dto: RetireStockDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.retireStock(dto, userId);
+    const data = await this.stockService.retireStock(dto, userId);
     return {
       message: 'Stock retired successfully',
       data,
@@ -156,7 +153,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Record external commercial sale of yarn' })
   async sellStock(@Body() dto: SellStockDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.sellStock(dto, userId);
+    const data = await this.stockService.sellStock(dto, userId);
     return {
       message: 'Yarn sale recorded successfully',
       data,
@@ -168,7 +165,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Reverse / correct a transaction (creates offsetting correction entry with full audit history)' })
   async correctTransaction(@Body() dto: CorrectionDto, @Req() req: AuthenticatedRequest) {
     const userId = req.user?.id;
-    const data = await this.inventoryService.correctTransaction(dto, userId);
+    const data = await this.stockService.correctTransaction(dto, userId);
     return {
       message: 'Transaction corrected successfully',
       data,
@@ -184,7 +181,7 @@ export class InventoryController {
     @Query() filter: InventoryFilterDto,
     @Res() res: Response,
   ) {
-    const exportResult = await this.inventoryService.exportInventory(format, filter);
+    const exportResult = await this.stockService.exportInventory(format, filter);
     res.setHeader('Content-Type', exportResult.contentType);
     res.setHeader(
       'Content-Disposition',

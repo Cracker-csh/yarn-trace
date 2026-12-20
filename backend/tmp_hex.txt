@@ -1,0 +1,25 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { Prisma, TransactionType, LotStatus, POStatus } from '@prisma/client';
+import { AddOpeningStockDto } from './dto/add-opening-stock.dto';
+import { ReceiveStockDto } from './dto/receive-stock.dto';
+import { IssueStockDto } from './dto/issue-stock.dto';
+import { ReturnStockDto } from './dto/return-stock.dto';
+import { RetireStockDto } from './dto/retire-stock.dto';
+import { SellStockDto } from './dto/sell-stock.dto';
+import { CorrectionDto } from './dto/correction.dto';
+import { InventoryFilterDto } from './dto/inventory-filter.dto';
+import { AppCacheService } from '../common/cache/app-cache.service';
+import * as XLSX from 'xlsx';
+
+@Injectable()
+export class InventoryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cacheService: AppCacheService,
+  ) {}

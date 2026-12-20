@@ -1,0 +1,241 @@
+
+=== Page 1 ===
+YarnTrace | Implementation Task Plan Page 1
+YarnTrace
+Complete Development & Implementation Task Plan
+Client: Vallabh Textiles
+Scope: Textile inventory, production, quality, packing and dispatch management
+A phased checklist covering the existing application audit, frontend pages, backend business logic, database,
+Excel migration, reporting, Tally integration, testing and VPS deployment.
+Core principle: Extend existing YarnTrace features wherever possible. Do not duplicate working inventory, stock ledger, lot-tracking
+or authentication functionality.
+=== Page 2 ===
+YarnTrace | Implementation Task Plan Page 2
+1. Existing System Audit & Foundation
+Audit existing application
+■  Review frontend pages, navigation and reusable components.
+■  Review backend modules, APIs, services and validations.
+■  Review PostgreSQL schema and Prisma models.
+■  Map existing inventory, stock ledger, lot and transaction features against requirements.
+■  Identify missing, duplicate and partially implemented functionality.
+Database integrity
+■  Verify opening stock and current balances.
+■  Reconcile stock balances against transaction ledgers and investigate discrepancies.
+■  Verify receipts, issues, returns, adjustments and lot balances.
+■  Add transaction audit trails, database constraints and negative-stock safeguards.
+■  Prepare safe migrations and rollback strategy.
+2. Sales Order Management
+Sales Orders
+■  Create Sales Orders list, create, edit and detail pages.
+■  Capture SO/PO number, party/customer, order date and target delivery date.
+■  Capture item, design, quality, order quantity in PCS and KG.
+■  Track current stage, status, remarks, delay cause and department notes.
+■  Maintain order activity history and archive controls.
+Order tracking
+■  Track ordered, produced, packed and dispatched quantities.
+■  Calculate pending quantity and days late.
+■  Connect each order to specifications, production, packing and dispatch.
+3. Product Specifications & Technical Details
+Specification module
+■  Create Product Specifications linked to Sales Orders.
+■  Capture design/sort number, product type, finish size, GSM, finish weight and greige weight.
+■  Capture pile, ground and weft yarn counts/composition.
+■  Capture loom, weaving, shade and shade number.
+■  Support drawings, attachments and revision history.
+Specification calculations
+■  Implement approved product-weight and greige-weight calculations.
+■  Calculate yarn consumption by count and purpose.
+■  Calculate extra weaving quantity.
+■  Generate yarn requirement from specifications.
+■  Validate formulas against client-approved Excel calculations.
+=== Page 3 ===
+YarnTrace | Implementation Task Plan Page 3
+4. Yarn Requirement & Procurement
+Yarn requirement
+■  Generate order-wise yarn requirement from specifications.
+■  Categorize Pile, Ground, Weft, Dyed and NPD purposes.
+■  Calculate required KG by count and total.
+■  Allow authorized manual adjustments with reasons and audit trail.
+Stock availability
+■  Fetch available grey yarn by count, lot and location.
+■  Separate available, reserved and required quantities.
+■  Calculate net procurement requirement.
+■  Prevent double allocation and link allocation to Sales Orders.
+Procurement
+■  Create procurement dashboard and purchase requirements.
+■  Track supplier, purchase order, ordered, received and pending quantities.
+■  Track expected delivery dates.
+■  Link receipts to supplier, lot and purchase order.
+■  Update stock only after verified goods receipt.
+5. Grey Yarn Inventory Management
+Stock ledger
+■  Extend existing Grey Yarn Inventory rather than creating a duplicate.
+■  Track opening stock, receipts, issues, returns and adjustments.
+■  Track count, supplier, lot, purpose, location, bags, pallets and KG.
+■  Maintain running balances.
+Stock transactions and summary
+■  Implement inward, outward, transfer and authorized adjustment.
+■  Use reversal entries for cancellations; retain transaction history.
+■  Generate unique transaction references.
+■  Display count-wise, lot-wise, location-wise and supplier-wise stock.
+■  Add date, count, lot and purpose filters.
+6. Production Planning & Departments
+Production planning
+■  Create production plans linked to Sales Orders.
+■  Schedule work and allocate quantities to departments.
+■  Set planned start/completion dates.
+■  Track planned versus actual production and pending quantities.
+■  Maintain plan revisions.
+Department programme
+■  Display order, party, size, GSM, product type and yarn requirements.
+■  Track planned quantity, department progress, remarks and updates.
+=== Page 4 ===
+YarnTrace | Implementation Task Plan Page 4
+Winding
+■  Track yarn issued and received back.
+■  Calculate winding WIP and pending quantity.
+■  Track count-wise/order-wise winding, loss and wastage.
+■  Make weaving-ready threshold configurable.
+Weaving
+■  Track yarn issued, actual consumption, production and remaining yarn.
+■  Track weaving WIP, production date, department, rejection and wastage.
+7. Dyed Yarn & Dyeing Management
+Dyed yarn plan
+■  Link dyed yarn plan to Sales Orders.
+■  Track count, shade, shade number, dyeing unit and expected receipt date.
+■  Track sent, received and balance-to-receive quantities.
+Yarn dyeing
+■  Record yarn sent for dyeing with lot and shade details.
+■  Track sent, received and pending quantities.
+■  Calculate loss using approved rules and maintain transaction history.
+Fabric/piece dyeing
+■  Track order, size, GSM, shade and planned/actual processed quantities.
+■  Track process loss, rejection and pending quantity.
+8. Process Loss & Consumption
+Configuration
+■  Create Process Loss Settings.
+■  Configure Piece Dyeing, Yarn Dyeing, Weaving, Zero Twist and Shearing.
+■  Support approved product/order overrides, effective dates and revisions.
+■  Restrict changes to authorized users.
+Calculations
+■  Calculate expected and actual loss and compare variance.
+■  Calculate usable quantity; separate wastage and rejection.
+■  Generate process-wise reports and alerts for excess loss.
+9. Quality Control & Finished Goods
+Quality control
+■  Record batch/lot and inspected quantity.
+■  Record accepted and rejected quantities and rejection reasons.
+■  Support QC approval/rejection and inspection history.
+Finished goods
+■  Track finished quantity in PCS and KG.
+■  Link finished goods to order, batch and specification.
+■  Track product, design, size, shade and location.
+■  Separate accepted, rejected and available stock.
+=== Page 5 ===
+YarnTrace | Implementation Task Plan Page 5
+■  Prevent dispatch of goods awaiting required QC approval.
+10. Packing & Carton Management
+Packing
+■  Create packing plan linked to Sales Orders.
+■  Track order quantity, packed quantity and balance to pack.
+■  Track pieces per carton and calculate required/packed/balance cartons.
+■  Support multiple approved packing configurations.
+Cartons and packing list
+■  Generate unique carton IDs and track carton-wise pieces and weight.
+■  Link cartons to orders and production batches.
+■  Validate capacity and prevent negative balances.
+■  Generate order-wise/customer-wise packing lists and Excel/PDF exports.
+11. Dispatch & Shipment
+Dispatch planning
+■  Track dispatch date, SO, customer, design and order KG.
+■  Track balances to pack, dye and weave.
+■  Track trims status, buyer-supplied material/clarification and remarks.
+Shipment
+■  Select approved packed cartons for dispatch.
+■  Track vehicle/transport details, PCS, KG and dispatch date.
+■  Generate dispatch reference and maintain history.
+■  Update finished goods stock and order dispatch status.
+12. Dashboards, Reports & Analytics
+Management and procurement dashboards
+■  Show active, on-schedule and delayed orders.
+■  Show dispatched pieces and production progress.
+■  Show grey yarn to procure and dyed yarn pending receipt.
+■  Show orders held for material shortage.
+■  Show count-wise requirement, availability, net procurement and supplier status.
+Operational reports
+■  Grey/dyed/finished goods stock, lot, location and stock movement reports.
+■  Order-wise and department-wise production; winding and weaving WIP.
+■  Dyeing, process loss and rejection reports.
+■  Packing, carton, pending dispatch and customer dispatch reports.
+■  Add date/order/customer filters and Excel/PDF export.
+13. Roles, Permissions & Audit Logs
+Role-based access
+■  Define Admin, Stock Head, Production Head and Department User roles.
+■  Define Procurement, QC, Packing and Dispatch roles.
+=== Page 6 ===
+YarnTrace | Implementation Task Plan Page 6
+■  Enforce permissions in backend APIs as well as frontend navigation.
+Audit logs
+■  Track creator, modifier, timestamps and old/new values.
+■  Track stock adjustments, approvals and cancellations.
+■  Protect critical audit records from ordinary editing.
+14. Excel Import & Data Migration
+Import
+■  Map client workbooks and create controlled import templates.
+■  Import approved Sales Orders, Product Specifications and Grey Yarn Stock.
+■  Import Yarn Requirements, Department Programme and Dyed Yarn Plan.
+■  Import Packing Lists and Dispatch Plans.
+Validation
+■  Check duplicate SOs/lots, missing counts/shades/quantities and negative balances.
+■  Check formula errors and compare totals with approved source workbooks.
+■  Generate import error reports and require review before committing data.
+15. Tally Integration
+Mapping and development
+■  Confirm TallyPrime version, connectivity, company and ledger structure.
+■  Map suppliers, customers, purchase and approved accounting transactions.
+■  Confirm voucher mapping with the client's accountant.
+■  Build secure backend integration and local connector if required.
+■  Implement supported XML/JSON communication, sync status, retries, duplicate prevention and logs.
+■  Never expose Tally connectivity publicly.
+16. Testing, VPS Deployment & Launch
+Testing
+■  Test Sales Orders, specifications, yarn calculations and stock allocation.
+■  Test procurement, receipts, issues, returns and all production stages.
+■  Test dyeing, process loss, QC, finished goods, packing and dispatch.
+■  Verify end-to-end Sales Order-to-Dispatch workflow and stock updates.
+■  Verify dashboards, exports and role permissions.
+VPS and launch
+■  Obtain VPS access and credentials.
+■  Configure server, domain, DNS, HTTPS/SSL and PostgreSQL.
+■  Deploy frontend and backend; configure environment variables.
+■  Configure backups, logs, monitoring and process restart policies.
+■  Deploy test build, import approved test data and conduct client live testing.
+■  Fix UAT issues, take production backup and deploy approved release.
+=== Page 7 ===
+YarnTrace | Implementation Task Plan Page 7
+Implementation Priority
+Priority Modules Importance
+P0 Existing system audit and database integrity Critical
+P1 Sales Orders, Product Specs, Yarn Requirement, Procurement, Grey Yarn Inventory Critical
+P2 Production Planning, Winding, Weaving, Dyeing and Process Loss High
+P3 QC, Finished Goods, Packing, Cartons and Dispatch High
+P4 Dashboards, Reports, Roles and Audit Logs Medium / High
+P5 Excel Migration, Tally Integration, VPS Deployment and UAT Launch-critical
+Business Rules Requiring Client Confirmation
+■  Final approved formulas for yarn consumption and product weight.
+■  Whether process-loss percentages are fixed, product-specific or order-specific.
+■  Quantity differences between specification, department programme and packing sheets.
+■  Correct treatment of extra weaving quantity.
+■  Packing carton calculations and negative-balance cases.
+■  Opening stock and lot-wise inventory reconciliation.
+■  Department-wise responsibility and stock-transfer approval process.
+■  Tally voucher mapping, accounting requirements, user roles and approval permissions.
+Process-loss reference values found in the supplied notes: Piece Dyeing 8%, Yarn Dyeing 6%, Weaving 5%, Zero Twist 12%
+and Shearing 12%. These must be confirmed by the client before being configured as operational defaults.
+End-to-End Business Workflow
+Sales Order → Product Specifications → Yarn Requirement → Stock Availability → Procurement / Stock
+Allocation → Production Planning → Winding → Yarn Dyeing → Weaving → Fabric Dyeing / Processing →
+Quality Control → Finished Goods → Packing & Carton Management → Dispatch → Order Completion →
+Reports & Analytics
+Final objective: One centralized YarnTrace system where every order, yarn lot, stock transaction, production activity, process loss,
+packed carton and dispatch can be tracked with complete traceability.

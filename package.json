@@ -39,9 +39,28 @@
   "author": "YarnTrace Team",
   "license": "UNLICENSED",
   "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "sqlite3": "^6.0.1",
     "typescript": "^5.7.3"
   },
   "devDependencies": {
-    "concurrently": "^10.0.6"
-  }
+    "concurrently": "^10.0.6",
+    "jspdf": "^4.2.1",
+    "pdf-parse": "^2.4.5"
+  },
+  "main": "scan-file.js",
+  "directories": {
+    "doc": "docs",
+    "example": "examples"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bhumitsoni20/YarnTrace.git"
+  },
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/bhumitsoni20/YarnTrace/issues"
+  },
+  "homepage": "https://github.com/bhumitsoni20/YarnTrace#readme"
 }

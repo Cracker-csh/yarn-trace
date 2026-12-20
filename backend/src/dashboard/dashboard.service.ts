@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Inject, Injectable as BaseInjectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { StockService } from '../stock/stock.service';
 import { TransactionType } from '@prisma/client';
 
 export interface DashboardOverviewResponse {
@@ -52,6 +54,7 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     private readonly inventoryService: InventoryService,
     private readonly cacheService: AppCacheService,
+    @Inject(StockService) private readonly stockService: StockService,
   ) {}
 
   async getOverview(): Promise<DashboardOverviewResponse> {
@@ -71,8 +74,8 @@ export class DashboardService {
       lots,
       recentTransactions,
     ] = await Promise.all([
-      // Authoritative Total Stock from InventoryService (Single Source of Truth)
-      this.inventoryService.getStockSummary(),
+      // Authoritative Total Stock from StockService (Single Source of Truth)
+      this.stockService.getStockSummary(),
 
       // Total RECEIVED (excluding OPENING)
       this.prisma.transaction.aggregate({
@@ -225,7 +228,7 @@ export class DashboardService {
     const finalOutputKg = Number(outputsAgg._sum.outputQuantityKg || 0);
 
     // Format Live Lots
-    const liveLots = lots.map((lot) => {
+    const liveLots = lots.map((lot: typeof lot) => {
       const lastTx = lot.transactions && lot.transactions.length > 0 ? lot.transactions[0] : null;
       return {
         id: lot.id,

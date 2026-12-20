@@ -13,6 +13,7 @@ import {
   FileClock,
   Kanban,
   Settings,
+  CreditCard,
 } from "lucide-react";
 import { NavItem } from "../types/navigation";
 
@@ -61,6 +62,13 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   },
 
   // COMMERCIAL & OUTPUT
+  {
+    title: "Sales Orders",
+    href: "/sales-orders",
+    icon: CreditCard,
+    section: "COMMERCIAL",
+    requiredPermission: "view_sales_orders",
+  },
   {
     title: "Purchase Orders",
     href: "/purchase-orders",
