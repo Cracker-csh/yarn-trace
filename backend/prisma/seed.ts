@@ -315,27 +315,6 @@ async function main() {
   // 3. Default Admin User
   const passwordHash = await bcrypt.hash('Password123!', 10);
 
-  // 4. Seed Test Lot for POST /api/v1/inventory/issued validation
-  const testLot = await prisma.lot.upsert({
-    where: { lotNumber: 'LOT-TEST-100' },
-    update: {
-      currentBags: 50,
-      currentWeightKg: 2500000, // 2500 kg * 1000 multiplier
-      status: LotStatus.RECEIVED,
-    },
-    create: {
-      lotNumber: 'LOT-TEST-100',
-      initialBags: 50,
-      initialWeightKg: 2500000, // 2500 kg * 1000 multiplier
-      currentBags: 50,
-      currentWeightKg: 2500000, // 2500 kg * 1000 multiplier
-      status: LotStatus.RECEIVED,
-    },
-  });
-
-  console.log(`✅ Test lot LOT-TEST-100 seeded with 50 bags / 2500 kg`);
-  console.log(`   Lot ID: ${testLot.id}`);
-
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@yarntrace.com' },
     update: {
