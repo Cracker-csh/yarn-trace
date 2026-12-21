@@ -47,6 +47,14 @@ const ALL_PERMISSIONS = [
   { key: 'purchase_orders.edit', name: 'Edit Purchase Orders', module: 'COMMERCIAL' },
   { key: 'purchase_orders.cancel', name: 'Cancel Purchase Orders', module: 'COMMERCIAL' },
   { key: 'purchase_orders.manage_requirements', name: 'Manage PO Requirements', module: 'COMMERCIAL' },
+  { key: 'orders.view', name: 'View Order Master', module: 'COMMERCIAL' },
+  { key: 'orders.create', name: 'Create Sales Orders', module: 'COMMERCIAL' },
+  { key: 'orders.edit', name: 'Edit Sales Orders & Routing', module: 'COMMERCIAL' },
+  { key: 'orders.cancel', name: 'Cancel Sales Orders', module: 'COMMERCIAL' },
+
+  // PLANT TRACKING
+  { key: 'plant.view', name: 'View Plant Production Flow & Stages', module: 'PLANT' },
+  { key: 'plant.manage', name: 'Manage Plant Stages, Beams, Looms & Dispatch', module: 'PLANT' },
 
   // FINISHED GOODS / PRODUCTS
   { key: 'products.view', name: 'View Output Products', module: 'PRODUCTS' },
@@ -79,19 +87,43 @@ async function sync() {
   });
   console.log(`Inserted ${res.count} new permissions.`);
 
-  const adminRole = await prisma.role.findUnique({ where: { code: 'ADMIN' } });
-  if (adminRole) {
-    const allDbPerms = await prisma.permission.findMany();
-    const rolePermData = allDbPerms.map((p) => ({
-      roleId: adminRole.id,
-      permissionId: p.id,
-    }));
-    const rpRes = await prisma.rolePermission.createMany({
-      data: rolePermData,
-      skipDuplicates: true,
-    });
-    console.log(`Assigned ${rpRes.count} permissions to ADMIN.`);
-  }
+  const allDbPerms = await prisma.permission.findMany();
+  const permByKey = new Map(allDbPerms.map((p) => [p.key, p.id]));
+
+  const assignRoleKeys = async (roleCode, keys) => {
+    const role = await prisma.role.findUnique({ where: { code: roleCode } });
+    if (!role) return;
+    const rows = keys
+      .map((k) => permByKey.get(k))
+      .filter(Boolean)
+      .map((permissionId) => ({ roleId: role.id, permissionId }));
+    if (rows.length > 0) {
+      const rp = await prisma.rolePermission.createMany({
+        data: rows,
+        skipDuplicates: true,
+      });
+      console.log(`Assigned ${rp.count} permissions to ${roleCode}.`);
+    }
+  };
+
+  await assignRoleKeys(
+    'ADMIN',
+    allDbPerms.map((p) => p.key),
+  );
+  await assignRoleKeys('PRODUCTION_HEAD', [
+    'plant.view',
+    'plant.manage',
+    'orders.view',
+  ]);
+  await assignRoleKeys('STOCK_HEAD', [
+    'orders.view',
+    'orders.create',
+    'orders.edit',
+    'orders.cancel',
+    'plant.view',
+  ]);
+  await assignRoleKeys('QUALITY_HEAD', ['plant.view', 'orders.view']);
+  await assignRoleKeys('VIEWER', ['plant.view', 'orders.view']);
 
   const total = await prisma.permission.count();
   console.log(`SUCCESS: Total permissions available in database: ${total}`);

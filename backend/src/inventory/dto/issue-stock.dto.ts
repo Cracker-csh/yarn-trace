@@ -47,6 +47,16 @@ export class IssueStockDto {
   @IsString()
   poRequirementId?: string;
 
+  @ApiPropertyOptional({ description: 'Linked Sales Order UUID for plant tracking' })
+  @IsOptional()
+  @IsUUID('4', { message: 'Invalid Sales Order ID format' })
+  salesOrderId?: string;
+
+  @ApiPropertyOptional({ description: 'Linked Sales Order Number (e.g., 5992)', example: '5992' })
+  @IsOptional()
+  @IsString()
+  soNumber?: string;
+
   @ApiProperty({ description: 'Production purpose (PILE, GROUND, WEFT, DYED, NPD, GENERAL)', example: 'PILE' })
   @IsNotEmpty({ message: 'Purpose is required for yarn issuance' })
   @IsString()

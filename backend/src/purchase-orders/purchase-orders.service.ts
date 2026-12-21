@@ -601,6 +601,8 @@ export class PurchaseOrdersService {
           data: {
             purchaseOrder: { connect: { id: createdPo.id } },
             poNumber: cleanPo,
+            salesOrder: req.salesOrderId ? { connect: { id: req.salesOrderId } } : undefined,
+            soNumber: req.soNumber?.trim() || null,
             yarnCount: cleanCount,
             purpose: cleanPurpose,
             requiredKg: reqKg,
@@ -888,6 +890,8 @@ export class PurchaseOrdersService {
       data: {
         purchaseOrder: { connect: { id: po.id } },
         poNumber: po.poNumber,
+        salesOrder: dto.salesOrderId ? { connect: { id: dto.salesOrderId } } : undefined,
+        soNumber: dto.soNumber?.trim() || null,
         yarnCount: cleanCount,
         purpose: cleanPurpose,
         requiredKg: reqKg,

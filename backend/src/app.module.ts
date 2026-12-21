@@ -20,6 +20,13 @@ import { TraceabilityModule } from './traceability/traceability.module';
 import { ReportsModule } from './reports/reports.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AppCacheModule } from './common/cache/app-cache.module';
+import { ProductionFlowModule } from './production-flow/production-flow.module';
+import { OrdersModule } from './orders/orders.module';
+import { PreparatoryModule } from './preparatory/preparatory.module';
+import { LoomPlanModule } from './loom-plan/loom-plan.module';
+import { StagesModule } from './stages/stages.module';
+import { DispatchModule } from './dispatch/dispatch.module';
+import { PlantRollupModule } from './plant-rollup/plant-rollup.module';
 
 @Module({
   imports: [
@@ -46,6 +53,13 @@ import { AppCacheModule } from './common/cache/app-cache.module';
     TraceabilityModule,
     ReportsModule,
     DashboardModule,
+    ProductionFlowModule,
+    OrdersModule,
+    PreparatoryModule,
+    LoomPlanModule,
+    StagesModule,
+    DispatchModule,
+    PlantRollupModule,
   ],
 })
 export class AppModule {}

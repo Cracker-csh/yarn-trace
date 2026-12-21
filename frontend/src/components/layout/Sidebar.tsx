@@ -30,6 +30,7 @@ export default function Sidebar({ isMobile = false, onMobileClose }: SidebarProp
   const effectiveCollapsed = isMobile ? false : isCollapsed;
 
   const mainItems = NAVIGATION_ITEMS.filter((i) => i.section === "MAIN");
+  const plantItems = NAVIGATION_ITEMS.filter((i) => i.section === "PLANT");
   const commercialItems = NAVIGATION_ITEMS.filter((i) => i.section === "COMMERCIAL");
   const governanceItems = NAVIGATION_ITEMS.filter((i) => i.section === "GOVERNANCE");
 
@@ -54,7 +55,9 @@ export default function Sidebar({ isMobile = false, onMobileClose }: SidebarProp
         <div className="space-y-1">
           {visibleItems.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            const isActive =
+              pathname === item.href ||
+              (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
 
             return (
               <Link
@@ -156,6 +159,7 @@ export default function Sidebar({ isMobile = false, onMobileClose }: SidebarProp
       {/* Navigation Groups */}
       <div className="flex-1 overflow-y-auto p-3 scrollbar-none">
         {renderNavGroup("Main Flow", mainItems)}
+        {renderNavGroup("Plant", plantItems)}
         {renderNavGroup("Commercial", commercialItems)}
         {renderNavGroup("Governance", governanceItems)}
       </div>
