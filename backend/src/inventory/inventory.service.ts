@@ -28,6 +28,8 @@ export class InventoryService {
     this.cacheService.delPattern(/^inventory/);
     this.cacheService.delPattern(/^dashboard/);
     this.cacheService.delPattern(/^reports/);
+    this.cacheService.delPattern(/^orders/);
+    this.cacheService.delPattern(/^flow/);
   }
 
   private async executeInventoryMutation<T>(
@@ -364,17 +366,38 @@ export class InventoryService {
         );
       }
 
-      // 2. Validate PO + 103% Rule
-      // Matching key: poRequirementId OR (PO No + Yarn Count + Purpose)
+      // 2. Validate PO / Sales Order + 103% Rule
+      // Matching key: poRequirementId OR (PO/SO No + Yarn Count + Purpose)
       let matchedRequirementId: string | null = null;
+      let resolvedSalesOrderId: string | null = dto.salesOrderId || null;
+      let resolvedSoNumber: string | null = dto.soNumber?.trim() || null;
 
-      if (dto.poRequirementId || (dto.poNumber && dto.poNumber.trim())) {
+      if (resolvedSalesOrderId || resolvedSoNumber) {
+        const so = await tx.salesOrder.findFirst({
+          where: resolvedSalesOrderId
+            ? { id: resolvedSalesOrderId }
+            : { soNumber: { equals: resolvedSoNumber!, mode: 'insensitive' } },
+        });
+        if (!so) {
+          throw new NotFoundException(
+            `Sales Order "${resolvedSoNumber || resolvedSalesOrderId}" not found.`,
+          );
+        }
+        resolvedSalesOrderId = so.id;
+        resolvedSoNumber = so.soNumber;
+      }
+
+      if (
+        dto.poRequirementId ||
+        (dto.poNumber && dto.poNumber.trim()) ||
+        resolvedSalesOrderId
+      ) {
         let poReq: any = null;
 
         if (dto.poRequirementId) {
           poReq = await tx.pORequirement.findUnique({
             where: { id: dto.poRequirementId },
-            include: { purchaseOrder: true },
+            include: { purchaseOrder: true, salesOrder: true },
           });
 
           if (poReq && (poReq.isArchived || !poReq.isActive)) {
@@ -384,38 +407,55 @@ export class InventoryService {
           }
         }
 
-        if (!poReq && dto.poNumber && dto.poNumber.trim()) {
-          const cleanPo = dto.poNumber.trim();
+        if (!poReq && ((dto.poNumber && dto.poNumber.trim()) || resolvedSalesOrderId)) {
+          const cleanPo = dto.poNumber?.trim();
           const cleanCount = dto.count.trim();
           const cleanPurpose = dto.purpose.trim().toUpperCase();
+          const orMatchers: any[] = [];
+
+          if (cleanPo) {
+            orMatchers.push(
+              {
+                poNumber: { equals: cleanPo, mode: 'insensitive' },
+                yarnCount: { equals: cleanCount, mode: 'insensitive' },
+                purpose: { equals: cleanPurpose, mode: 'insensitive' },
+              },
+              {
+                purchaseOrder: {
+                  poNumber: { equals: cleanPo, mode: 'insensitive' },
+                },
+                yarnCount: { equals: cleanCount, mode: 'insensitive' },
+                purpose: { equals: cleanPurpose, mode: 'insensitive' },
+              },
+            );
+          }
+          if (resolvedSalesOrderId) {
+            orMatchers.push({
+              salesOrderId: resolvedSalesOrderId,
+              yarnCount: { equals: cleanCount, mode: 'insensitive' },
+              purpose: { equals: cleanPurpose, mode: 'insensitive' },
+            });
+          }
 
           poReq = await tx.pORequirement.findFirst({
             where: {
               isArchived: false,
               isActive: true,
-              OR: [
-                {
-                  poNumber: { equals: cleanPo, mode: 'insensitive' },
-                  yarnCount: { equals: cleanCount, mode: 'insensitive' },
-                  purpose: { equals: cleanPurpose, mode: 'insensitive' },
-                },
-                {
-                  purchaseOrder: {
-                    poNumber: { equals: cleanPo, mode: 'insensitive' },
-                  },
-                  yarnCount: { equals: cleanCount, mode: 'insensitive' },
-                  purpose: { equals: cleanPurpose, mode: 'insensitive' },
-                },
-              ],
+              OR: orMatchers,
             },
             include: {
               purchaseOrder: true,
+              salesOrder: true,
             },
           });
         }
 
         if (poReq) {
           matchedRequirementId = poReq.id;
+          if (!resolvedSalesOrderId && poReq.salesOrderId) {
+            resolvedSalesOrderId = poReq.salesOrderId;
+            resolvedSoNumber = poReq.soNumber || poReq.salesOrder?.soNumber || null;
+          }
           const reqKg = Number(poReq.requiredKg);
           const ceiling103 = reqKg * 1.03;
           const alreadyIssued = Number(poReq.issuedKg);
@@ -424,7 +464,7 @@ export class InventoryService {
           if (projectedTotal > ceiling103 + 0.0001) {
             const exceededBy = (projectedTotal - ceiling103).toFixed(2);
             throw new BadRequestException(
-              `PO 103% Requirement Rule Exceeded: Cannot issue ${dto.kilos.toFixed(2)} KG for PO "${poReq.poNumber || dto.poNumber}", Count "${dto.count}", Purpose "${dto.purpose}". Required: ${reqKg.toFixed(2)} KG, 103% Ceiling: ${ceiling103.toFixed(2)} KG, Current Issued: ${alreadyIssued.toFixed(2)} KG. This issue would exceed the ceiling by ${exceededBy} KG.`,
+              `PO 103% Requirement Rule Exceeded: Cannot issue ${dto.kilos.toFixed(2)} KG for ${poReq.soNumber ? `SO "${poReq.soNumber}"` : `PO "${poReq.poNumber || dto.poNumber}"`}, Count "${dto.count}", Purpose "${dto.purpose}". Required: ${reqKg.toFixed(2)} KG, 103% Ceiling: ${ceiling103.toFixed(2)} KG, Current Issued: ${alreadyIssued.toFixed(2)} KG. This issue would exceed the ceiling by ${exceededBy} KG.`,
             );
           }
 
@@ -484,6 +524,8 @@ export class InventoryService {
           kilos: kgDecimal,
           poNumber: dto.poNumber?.trim() || null,
           poRequirementId: matchedRequirementId || dto.poRequirementId || null,
+          salesOrderId: resolvedSalesOrderId,
+          soNumber: resolvedSoNumber,
           purpose: dto.purpose.trim().toUpperCase(),
           referenceNumber: dto.referenceNumber?.trim() || null,
           notes: dto.remarks?.trim() || null,
@@ -1545,9 +1587,10 @@ export class InventoryService {
       cacheKey,
       async () => {
         const where: Prisma.PORequirementWhereInput = {
-          purchaseOrder: {
-            status: { not: POStatus.CANCELLED },
-          },
+          OR: [
+            { purchaseOrder: { status: { not: POStatus.CANCELLED } } },
+            { purchaseOrderId: null, salesOrder: { status: { not: 'CANCELLED' } } },
+          ],
         };
 
         if (!includeArchived) {
@@ -1556,9 +1599,14 @@ export class InventoryService {
         }
 
         if (poNumber && poNumber.trim()) {
-          where.OR = [
-            { poNumber: { contains: poNumber.trim(), mode: 'insensitive' } },
-            { purchaseOrder: { poNumber: { contains: poNumber.trim(), mode: 'insensitive' } } },
+          where.AND = [
+            {
+              OR: [
+                { poNumber: { contains: poNumber.trim(), mode: 'insensitive' } },
+                { soNumber: { contains: poNumber.trim(), mode: 'insensitive' } },
+                { purchaseOrder: { poNumber: { contains: poNumber.trim(), mode: 'insensitive' } } },
+              ],
+            },
           ];
         }
 
@@ -1568,9 +1616,12 @@ export class InventoryService {
             purchaseOrder: {
               include: { party: true },
             },
+            salesOrder: {
+              include: { customer: true },
+            },
           },
           orderBy: { createdAt: 'desc' },
-          take: 50,
+          take: 100,
         });
 
         return requirements.map((r) => {
@@ -1581,10 +1632,16 @@ export class InventoryService {
 
           return {
             id: r.id,
-            poNumber: r.poNumber || r.purchaseOrder?.poNumber || '—',
+            poNumber: r.poNumber || r.purchaseOrder?.poNumber || r.soNumber || '—',
+            salesOrderId: r.salesOrderId || null,
+            soNumber: r.soNumber || r.salesOrder?.soNumber || null,
             yarnCount: r.yarnCount || '—',
             purpose: r.purpose || '—',
-            party: r.purchaseOrder?.party ? { name: r.purchaseOrder.party.name } : null,
+            party: r.purchaseOrder?.party
+              ? { name: r.purchaseOrder.party.name }
+              : r.salesOrder?.customer
+                ? { name: r.salesOrder.customer.name }
+                : null,
             requiredKg: reqKg,
             issuedKg: issuedKg,
             ceiling103Kg: ceilingKg,

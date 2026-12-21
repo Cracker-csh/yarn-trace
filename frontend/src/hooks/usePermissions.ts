@@ -25,6 +25,10 @@ export function usePermissions() {
   const canAllocateToFloor = !isViewer && (isAdmin || hasPermission(["inventory.issue", "issue_yarn", "manage_production", "production.create"]));
   const canManageParties = !isViewer && (isAdmin || hasPermission(["manage_parties", "manage_suppliers"]));
   const canManagePurchaseOrders = !isViewer && (isAdmin || hasPermission(["manage_purchase_orders", "purchase_orders.create"]));
+  const canManageOrders = !isViewer && (isAdmin || hasPermission(["orders.create", "orders.edit", "manage_purchase_orders"]));
+  const canCancelOrders = !isViewer && (isAdmin || hasPermission(["orders.cancel", "manage_purchase_orders"]));
+  const canManagePlant = !isViewer && (isAdmin || hasPermission(["plant.manage", "manage_production", "production.create", "production.consume"]));
+  const canManageDispatch = !isViewer && (isAdmin || hasPermission(["plant.manage", "orders.edit", "manage_production"]));
   const canCreateWorkOrder = !isViewer && (isAdmin || hasPermission(["production.create", "manage_production"]));
   const canManageTeams = !isViewer && (isAdmin || hasPermission(["production.manage_teams", "manage_production"]));
   const canExecuteProduction = !isViewer && (isAdmin || hasPermission(["production.consume", "record_consumption", "production.output"]));
@@ -42,6 +46,10 @@ export function usePermissions() {
     canAllocateToFloor,
     canManageParties,
     canManagePurchaseOrders,
+    canManageOrders,
+    canCancelOrders,
+    canManagePlant,
+    canManageDispatch,
     canCreateWorkOrder,
     canManageTeams,
     canExecuteProduction,

@@ -24,6 +24,7 @@ const issueSchema = z.object({
   bags: z.coerce.number().int().min(0, "Bags cannot be negative"),
   kilos: z.coerce.number().positive("Issue weight in KG must be greater than 0"),
   poNumber: z.string().optional(),
+  soNumber: z.string().optional(),
   purpose: z.string().min(1, "Production purpose is required"),
   referenceNumber: z.string().optional(),
   remarks: z.string().optional(),
@@ -72,6 +73,7 @@ export default function IssueStockModal({
       bags: 0,
       kilos: 0,
       poNumber: "",
+      soNumber: "",
       purpose: "PILE",
       referenceNumber: "",
       remarks: "",
@@ -80,6 +82,7 @@ export default function IssueStockModal({
 
   const watchedLotNumber = watch("lotNumber");
   const watchedPoNumber = watch("poNumber");
+  const watchedSoNumber = watch("soNumber");
   const watchedCount = watch("count");
   const watchedPurpose = watch("purpose");
   const watchedKilos = watch("kilos");
@@ -107,6 +110,14 @@ export default function IssueStockModal({
     );
     if (matchReq?.poNumber) {
       setValue("poNumber", matchReq.poNumber);
+      if (matchReq.soNumber) {
+        setValue("soNumber", matchReq.soNumber);
+      }
+      if (matchReq.purpose) {
+        setValue("purpose", matchReq.purpose);
+      }
+    } else if (matchReq?.soNumber) {
+      setValue("soNumber", matchReq.soNumber);
       if (matchReq.purpose) {
         setValue("purpose", matchReq.purpose);
       }
@@ -130,20 +141,27 @@ export default function IssueStockModal({
     }
   };
 
-  // Match 103% PO Requirement: PO No + Yarn Count + Purpose
+  // Match 103% PO / SO Requirement: (PO No or SO No) + Yarn Count + Purpose
   useEffect(() => {
-    if (watchedPoNumber && watchedCount && watchedPurpose) {
-      const match = poRequirements.find(
-        (r) =>
-          r.poNumber.toLowerCase() === watchedPoNumber.trim().toLowerCase() &&
+    if ((watchedPoNumber || watchedSoNumber) && watchedCount && watchedPurpose) {
+      const match = poRequirements.find((r) => {
+        const refMatch =
+          (watchedPoNumber &&
+            r.poNumber.toLowerCase() === watchedPoNumber.trim().toLowerCase()) ||
+          (watchedSoNumber &&
+            r.soNumber &&
+            r.soNumber.toLowerCase() === watchedSoNumber.trim().toLowerCase());
+        return (
+          refMatch &&
           r.yarnCount.toLowerCase().includes(watchedCount.trim().toLowerCase()) &&
           r.purpose.toUpperCase() === watchedPurpose.trim().toUpperCase()
-      );
+        );
+      });
       setMatchingRequirement(match || null);
     } else {
       setMatchingRequirement(null);
     }
-  }, [watchedPoNumber, watchedCount, watchedPurpose, poRequirements]);
+  }, [watchedPoNumber, watchedSoNumber, watchedCount, watchedPurpose, poRequirements]);
 
   const handleFormSubmit = async (values: IssueFormValues) => {
     await onSubmit(values);
@@ -281,7 +299,20 @@ export default function IssueStockModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* SO Number */}
+            <div>
+              <Label htmlFor="issue-so" className="text-xs font-semibold text-slate-700 mb-1.5 block">
+                Sales Order (SO No)
+              </Label>
+              <Input
+                id="issue-so"
+                placeholder="e.g. 5992"
+                {...register("soNumber")}
+                className="h-10 text-xs bg-slate-50/60 focus:bg-white font-mono"
+              />
+            </div>
+
             {/* PO Number */}
             <div>
               <Label htmlFor="issue-po" className="text-xs font-semibold text-slate-700 mb-1.5 block">

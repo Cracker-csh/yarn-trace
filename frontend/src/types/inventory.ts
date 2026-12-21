@@ -91,6 +91,7 @@ export interface TransactionRecord {
   bags: number;
   kilos: number;
   poNumber?: string | null;
+  soNumber?: string | null;
   purpose?: string | null;
   referenceNumber?: string | null;
   referenceTransaction?: {
@@ -126,6 +127,8 @@ export interface StockSummary {
 export interface PORequirementOption {
   id: string;
   poNumber: string;
+  salesOrderId?: string | null;
+  soNumber?: string | null;
   yarnCount: string;
   purpose: string;
   party: { name: string } | null;

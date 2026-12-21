@@ -80,6 +80,16 @@ export class CreatePORequirementDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({ description: 'Linked Sales Order UUID' })
+  @IsOptional()
+  @IsUUID('4')
+  salesOrderId?: string;
+
+  @ApiPropertyOptional({ description: 'Linked Sales Order Number' })
+  @IsOptional()
+  @IsString()
+  soNumber?: string;
 }
 
 export class CreatePurchaseOrderDto {

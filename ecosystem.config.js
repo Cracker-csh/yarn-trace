@@ -1,0 +1,41 @@
+module.exports = {
+  apps: [
+    {
+      name: 'yarntrace-api',
+      cwd: './backend',
+      script: 'dist/main.js',
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '750M',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 4000,
+      },
+      out_file: './logs/yarntrace-api-out.log',
+      error_file: './logs/yarntrace-api-err.log',
+      merge_logs: true,
+      time: true,
+    },
+    {
+      name: 'yarntrace-web',
+      cwd: './frontend',
+      script: 'npm',
+      args: 'run start',
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '750M',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3000,
+      },
+      out_file: './logs/yarntrace-web-out.log',
+      error_file: './logs/yarntrace-web-err.log',
+      merge_logs: true,
+      time: true,
+    },
+  ],
+};

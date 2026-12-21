@@ -23,6 +23,9 @@ import {
   ChevronRight,
   CheckCircle2,
   XCircle,
+  AlertTriangle,
+  CalendarClock,
+  TrendingDown,
 } from "lucide-react";
 import AppLayout from "../../components/layout/AppLayout";
 import PageHeader from "../../components/common/PageHeader";
@@ -65,6 +68,10 @@ export default function DashboardPage() {
     user?.permissions?.includes("view_inventory") ||
     user?.permissions?.includes("inventory.view");
 
+  // Dashboard View Switcher ("overview" | "delays")
+  const [activeTab, setActiveTab] = useState<"overview" | "delays">("overview");
+  const [delayFilter, setDelayFilter] = useState<"ALL" | "LATE" | "AT_RISK" | "ON_TIME">("ALL");
+
   // Toast notification state
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -95,6 +102,49 @@ export default function DashboardPage() {
     queryKey: ["dashboard", "overview"],
     queryFn: async () => {
       const res = await apiClient.get("/dashboard/overview");
+      return res.data.data;
+    },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Fetch Management Delay Dashboard data (Module 8)
+  interface ManagementDelaysResponse {
+    summary: {
+      totalActiveOrders: number;
+      onTimeCount: number;
+      atRiskCount: number;
+      lateCount: number;
+      avgDelayDays: number;
+      totalValueAtRisk: number | null;
+    };
+    byStage: Array<{ stage: string; count: number }>;
+    byCause: Array<{ cause: string; count: number }>;
+    orders: Array<{
+      salesOrderId: string;
+      soNumber: string;
+      buyerPo: string | null;
+      customerName: string;
+      dispatchDate: string;
+      orderPcs: number;
+      balancePcs: number;
+      stuckAtStage: string;
+      daysLate: number;
+      delayLabel: string;
+      delayStatus: "LATE" | "AT_RISK" | "ON_TIME";
+      cause: string;
+      orderValue: number | null;
+    }>;
+  }
+
+  const {
+    data: delaysData,
+    isLoading: isDelaysLoading,
+    refetch: refetchDelays,
+  } = useQuery<ManagementDelaysResponse>({
+    queryKey: ["plant-rollup", "delays"],
+    queryFn: async () => {
+      const res = await apiClient.get("/plant-rollup/delays");
       return res.data.data;
     },
     staleTime: 60_000,
@@ -334,10 +384,42 @@ export default function DashboardPage() {
         subtitle="Real-time yarn lot balance, production floor allocations, and end-to-end traceability."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 mr-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab("overview")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  activeTab === "overview"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Inventory Overview
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("delays")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  activeTab === "delays"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <span>Management — Delays</span>
+                {delaysData && (delaysData.summary.lateCount > 0 || delaysData.summary.atRiskCount > 0) && (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 tabular-nums">
+                    {delaysData.summary.lateCount + delaysData.summary.atRiskCount}
+                  </span>
+                )}
+              </button>
+            </div>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => refetch()}
+              onClick={() => {
+                refetch();
+                refetchDelays();
+              }}
               disabled={isFetching}
               className="gap-1.5 h-9"
               title="Refresh Dashboard Data"
@@ -411,6 +493,298 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Management Delay Alert Strip on Overview */}
+      {activeTab === "overview" && delaysData && delaysData.summary.totalActiveOrders > 0 && (
+        <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+              <CalendarClock className="h-4.5 w-4.5 text-amber-600" />
+            </div>
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Plant Schedule Pulse ({delaysData.summary.totalActiveOrders} Active Orders)
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-700 tabular-nums">
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  {delaysData.summary.onTimeCount} On Time
+                </span>
+                <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  {delaysData.summary.atRiskCount} At Risk (&le;5d)
+                </span>
+                <span className="inline-flex items-center gap-1 text-red-700 font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-red-500" />
+                  {delaysData.summary.lateCount} Late (Avg {delaysData.summary.avgDelayDays}d)
+                </span>
+                {delaysData.summary.totalValueAtRisk !== null && (
+                  <span className="text-slate-600">
+                    Value at Risk:{" "}
+                    <strong className="text-slate-900">
+                      {delaysData.summary.totalValueAtRisk.toLocaleString("en-IN", {
+                        maximumFractionDigits: 0,
+                      })}
+                    </strong>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setActiveTab("delays")}
+            className="gap-1.5 self-start lg:self-auto"
+          >
+            <span>Open Delay Dashboard</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {activeTab === "delays" ? (
+        <div className="space-y-6">
+          {/* Management Delay KPIs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <StatCard
+              title="On Time Orders"
+              value={isDelaysLoading ? "..." : String(delaysData?.summary.onTimeCount ?? 0)}
+              subtitle="More than 5 days before dispatch"
+              icon={CheckCircle2}
+              accentColor="emerald"
+            />
+            <StatCard
+              title="At Risk Orders"
+              value={isDelaysLoading ? "..." : String(delaysData?.summary.atRiskCount ?? 0)}
+              subtitle="Dispatch due within 5 days"
+              icon={AlertTriangle}
+              accentColor="amber"
+            />
+            <StatCard
+              title="Late Overdue"
+              value={isDelaysLoading ? "..." : String(delaysData?.summary.lateCount ?? 0)}
+              subtitle="Past scheduled dispatch date"
+              icon={XCircle}
+              accentColor="brand"
+            />
+            <StatCard
+              title="Average Delay"
+              value={isDelaysLoading ? "..." : `${delaysData?.summary.avgDelayDays ?? 0} days`}
+              subtitle="Mean Days Late across overdue SOs"
+              icon={Clock}
+              accentColor="slate"
+            />
+            <StatCard
+              title="Value at Risk"
+              value={
+                isDelaysLoading
+                  ? "..."
+                  : delaysData?.summary.totalValueAtRisk !== null &&
+                      delaysData?.summary.totalValueAtRisk !== undefined
+                    ? delaysData.summary.totalValueAtRisk.toLocaleString("en-IN", {
+                        maximumFractionDigits: 2,
+                      })
+                    : "N/A"
+              }
+              subtitle="Open late + at-risk order value"
+              icon={TrendingDown}
+              accentColor="blue"
+              isEmpty={delaysData?.summary.totalValueAtRisk === null}
+              emptyText="No valued orders at risk"
+            />
+          </div>
+
+          {/* Bottleneck Breakdown: By Stuck Stage & By Cause */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-bold">Bottleneck by Current Stuck Stage</CardTitle>
+                <CardDescription>
+                  Open late and at-risk orders grouped by last active stage
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {delaysData?.byStage && delaysData.byStage.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {delaysData.byStage.map((item) => (
+                      <div
+                        key={item.stage}
+                        className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                      >
+                        <span className="font-semibold text-slate-800">{item.stage}</span>
+                        <Badge variant="warning" className="tabular-nums">
+                          {item.count} order{item.count === 1 ? "" : "s"}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No late or at-risk bottlenecks detected.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-bold">Delay & Blocker Causes</CardTitle>
+                <CardDescription>
+                  Grouped by trim blockers, buyer clarity, or stage delay reasons
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {delaysData?.byCause && delaysData.byCause.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {delaysData.byCause.map((item) => (
+                      <div
+                        key={item.cause}
+                        className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-slate-800">{item.cause}</span>
+                        <Badge variant="secondary" className="tabular-nums">
+                          {item.count} order{item.count === 1 ? "" : "s"}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No delay causes reported for open orders.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Drill-Down Orders Table */}
+          <Card>
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
+              <div>
+                <CardTitle>Order Schedule & Delay Monitor</CardTitle>
+                <CardDescription>
+                  Days Late = Today - Dispatch Date (calculated across unfinished Sales Orders)
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(["ALL", "LATE", "AT_RISK", "ON_TIME"] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setDelayFilter(status)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                      delayFilter === status
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    {status === "ALL"
+                      ? "All Open"
+                      : status === "LATE"
+                        ? "Late"
+                        : status === "AT_RISK"
+                          ? "At Risk"
+                          : "On Time"}
+                  </button>
+                ))}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-y border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="py-2.5 px-4">SO No</th>
+                      <th className="py-2.5 px-4">Customer / Buyer PO</th>
+                      <th className="py-2.5 px-4">Dispatch Date</th>
+                      <th className="py-2.5 px-4">Stuck Stage</th>
+                      <th className="py-2.5 px-4 text-right">Balance (PCS)</th>
+                      <th className="py-2.5 px-4 text-right">Days Late</th>
+                      <th className="py-2.5 px-4">Cause / Blocker</th>
+                      <th className="py-2.5 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {(delaysData?.orders || [])
+                      .filter((row) => delayFilter === "ALL" || row.delayStatus === delayFilter)
+                      .map((row) => (
+                        <tr
+                          key={row.salesOrderId}
+                          className="hover:bg-slate-50/80 transition-colors"
+                        >
+                          <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                            {row.soNumber}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-800">{row.customerName}</div>
+                            {row.buyerPo && (
+                              <div className="text-[11px] text-slate-500 font-mono">
+                                PO: {row.buyerPo}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 tabular-nums">
+                            {new Date(row.dispatchDate).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </td>
+                          <td className="py-3 px-4">
+                            <Badge variant="secondary">{row.stuckAtStage}</Badge>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                            {row.balancePcs.toLocaleString()} / {row.orderPcs.toLocaleString()}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums">
+                            <Badge
+                              variant={
+                                row.delayStatus === "LATE"
+                                  ? "destructive"
+                                  : row.delayStatus === "AT_RISK"
+                                    ? "warning"
+                                    : "success"
+                              }
+                            >
+                              {row.delayStatus === "LATE"
+                                ? `${row.delayLabel}d Late`
+                                : row.delayStatus === "AT_RISK"
+                                  ? `${Math.abs(row.daysLate)}d left`
+                                  : "OK"}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">{row.cause}</td>
+                          <td className="py-3 px-4 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => router.push(`/orders/${row.salesOrderId}`)}
+                              className="h-7 px-2 text-xs text-brand-700 hover:text-brand-800"
+                            >
+                              <span>Inspect SO</span>
+                              <ExternalLink className="h-3 w-3 ml-1" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    {(!delaysData?.orders ||
+                      delaysData.orders.filter(
+                        (row) => delayFilter === "ALL" || row.delayStatus === delayFilter
+                      ).length === 0) && (
+                      <tr>
+                        <td colSpan={8} className="py-8 text-center text-xs text-slate-500">
+                          No orders match the selected delay filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+      <>
       {/* 7 Core KPI Dimension Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
         {isLoading ? (
@@ -816,6 +1190,8 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+      </>
+      )}
 
       {/* Action Modals */}
       <OpeningStockModal

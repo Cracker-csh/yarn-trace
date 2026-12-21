@@ -68,7 +68,7 @@ export default function CreatePOModal({
   isLoading,
   initialData,
 }: CreatePOModalProps) {
-  const isEditing = !!initialData;
+  const isEditing = Boolean(initialData?.id);
   const [mounted, setMounted] = useState(false);
 
   const [poNumber, setPoNumber] = useState("");

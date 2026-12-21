@@ -145,6 +145,11 @@ model User {
   consumptionRecords  ConsumptionRecord[] @relation("UserConsumptions")
   productionReturns   ProductionReturn[]  @relation("UserReturns")
   productionOutputs   ProductionOutput[]  @relation("UserOutputs")
+  createdSalesOrders  SalesOrder[]        @relation("UserSalesOrders")
+  recordedBeams       Beam[]              @relation("UserBeams")
+  loomAllocations     LoomAllocation[]    @relation("UserLoomAllocations")
+  stageRows           StageRow[]          @relation("UserStageRows")
+  dispatchRecords     DispatchRecord[]    @relation("UserDispatchRecords")
 
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -337,6 +342,9 @@ model Transaction {
   poNumber              String?
   poRequirementId       String?
   poRequirement         PORequirement?    @relation("RequirementTransactions", fields: [poRequirementId], references: [id])
+  salesOrderId          String?
+  salesOrder            SalesOrder?       @relation("SalesOrderTransactions", fields: [salesOrderId], references: [id], onDelete: SetNull)
+  soNumber              String?
   purpose               String?           // PILE, GROUND, WEFT, DYED, NPD, GENERAL
   
   // Reference & audit for RETURN and CORRECTION/REVERSAL
@@ -366,6 +374,8 @@ model Transaction {
   @@index([partyId])
   @@index([lotId])
   @@index([poNumber])
+  @@index([salesOrderId])
+  @@index([soNumber])
   @@index([referenceTransactionId])
   @@index([type, transactionDate])
   @@index([lotId, type])
@@ -435,6 +445,9 @@ model ProductionOrder {
   productName   String?
   productType   String?
   poNumber      String?
+  salesOrderId  String?
+  salesOrder    SalesOrder?           @relation("SalesOrderProductionOrders", fields: [salesOrderId], references: [id], onDelete: SetNull)
+  soNumber      String?
   
   partyId       String?
   party         Party?                @relation("PartyProductionOrders", fields: [partyId], references: [id])
@@ -638,6 +651,7 @@ model Product {
 
   outputs           ProductionOutput[]
   deliveries        Delivery[]
+  salesOrders       SalesOrder[]
 
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
@@ -694,6 +708,7 @@ model Party {
   dyeingOrders   DyeingOrder[]
   transactions   Transaction[]   @relation("PartyTransactions")
   productionOrders ProductionOrder[] @relation("PartyProductionOrders")
+  salesOrders    SalesOrder[]    @relation("CustomerSalesOrders")
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -736,6 +751,9 @@ model PORequirement {
   pcs             Int?           // Pieces count
   qty             Decimal?       @db.Decimal(12, 4) // Quantity
   poNumber        String?
+  salesOrderId    String?
+  salesOrder      SalesOrder?    @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  soNumber        String?
 
   requiredKg      Decimal        @db.Decimal(12, 4)
   issuedKg        Decimal        @default(0) @db.Decimal(12, 4)
@@ -758,6 +776,8 @@ model PORequirement {
   @@index([yarnCount])
   @@index([purpose])
   @@index([poNumber])
+  @@index([salesOrderId])
+  @@index([soNumber])
   @@index([status])
   @@index([isActive])
   @@index([isArchived])
@@ -827,4 +847,285 @@ model AuditLog {
   @@index([module])
   @@index([entityType])
   @@index([timestamp])
+}
+
+// =============================================================================
+// 8. PLANT TRACKER LAYER (VTCL ORDER-WISE WHOLE-PLANT TRACKING)
+// =============================================================================
+
+enum OrderWeaveType {
+  DOBBY
+  JACQUARD
+}
+
+enum OrderDyeingType {
+  FABRIC
+  YARN
+}
+
+enum OrderFinishType {
+  VELOUR
+  NON_VELOUR
+}
+
+enum PlantOrderStatus {
+  LIVE
+  RUNNING
+  READY
+  BLOCKED
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum BeamType {
+  PILE
+  GROUND
+}
+
+enum BeamStatus {
+  WARPING
+  SIZING_QUEUE
+  READY
+  ALLOCATED
+  CONSUMED
+}
+
+enum PlantStageType {
+  GREY_FOLDING
+  DYEING
+  SHEARING
+  CSP
+}
+
+enum DyeingRouteType {
+  FABRIC
+  YARN
+}
+
+enum CspSubStep {
+  CUT
+  STITCH
+  PACK
+}
+
+enum TrimStatus {
+  PENDING
+  ORDERED
+  IN_HOUSE
+}
+
+model SalesOrder {
+  id              String           @id @default(uuid())
+  soNumber        String           @unique
+  buyerPo         String?
+  customerId      String
+  customer        Party            @relation("CustomerSalesOrders", fields: [customerId], references: [id])
+  productId       String?
+  product         Product?         @relation(fields: [productId], references: [id])
+
+  design          String
+  orderType       String           @default("STANDARD")
+  weave           OrderWeaveType   @default(DOBBY)
+  dyeing          OrderDyeingType  @default(FABRIC)
+  finish          OrderFinishType  @default(NON_VELOUR)
+  jobWork         Boolean          @default(false)
+  jobWorkNotes    String?
+
+  orderPcs        Int
+  dispatchDate    DateTime
+  orderValue      Decimal?         @db.Decimal(14, 2)
+  status          PlantOrderStatus @default(LIVE)
+
+  buyerClarityOk  Boolean          @default(true)
+  clarityNotes    String?
+  delayCause      String?
+  remarks         String?
+
+  createdById     String?
+  createdBy       User?            @relation("UserSalesOrders", fields: [createdById], references: [id])
+
+  sizeLines        SalesOrderSizeLine[]
+  yarnRequirements PORequirement[]
+  transactions     Transaction[]        @relation("SalesOrderTransactions")
+  productionOrders ProductionOrder[]    @relation("SalesOrderProductionOrders")
+  beams            Beam[]
+  loomAllocations  LoomAllocation[]
+  stageRows        StageRow[]
+  trimItems        TrimItem[]
+  dispatches       DispatchRecord[]
+
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@index([dispatchDate])
+  @@index([weave, dyeing, finish])
+}
+
+model SalesOrderSizeLine {
+  id            String     @id @default(uuid())
+  salesOrderId  String
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  size          String     // e.g. "30x60", "16x24"
+  gsm           Int?
+  weightPerPcG  Decimal?   @db.Decimal(10, 2)
+  pcs           Int
+  remarks       String?
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([salesOrderId])
+}
+
+model Beam {
+  id               String     @id @default(uuid())
+  salesOrderId     String
+  salesOrder       SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  soNumber         String
+  beamNumber       String     @unique
+  beamType         BeamType
+  split            String?
+  totalEnds        Int
+  tapePerPc        Decimal?   @db.Decimal(10, 4)
+  yarnCount        String
+  yarnCountNum     Decimal    @db.Decimal(10, 4)
+  lengthMade       Decimal    @db.Decimal(12, 4)
+  yarnConsumedKg   Decimal    @db.Decimal(12, 4)
+  piecesEquivalent Int        @default(0)
+  isDirectWarp     Boolean    @default(false)
+  status           BeamStatus @default(WARPING)
+  loomNumber       String?
+  remarks          String?
+
+  recordedById     String?
+  recordedBy       User?      @relation("UserBeams", fields: [recordedById], references: [id])
+
+  loomAllocations  LoomAllocation[]
+
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([salesOrderId])
+  @@index([soNumber])
+  @@index([status])
+  @@index([loomNumber])
+}
+
+model LoomAllocation {
+  id             String     @id @default(uuid())
+  loomNumber     String
+  weekStart      DateTime
+  salesOrderId   String
+  salesOrder     SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  soNumber       String
+  beamId         String?
+  beam           Beam?      @relation(fields: [beamId], references: [id], onDelete: SetNull)
+  designGsm      String?
+
+  monPlanPcs     Int        @default(0)
+  tuePlanPcs     Int        @default(0)
+  wedPlanPcs     Int        @default(0)
+  thuPlanPcs     Int        @default(0)
+  friPlanPcs     Int        @default(0)
+  satPlanPcs     Int        @default(0)
+  sunPlanPcs     Int        @default(0)
+
+  monActualPcs   Int        @default(0)
+  tueActualPcs   Int        @default(0)
+  wedActualPcs   Int        @default(0)
+  thuActualPcs   Int        @default(0)
+  friActualPcs   Int        @default(0)
+  satActualPcs   Int        @default(0)
+  sunActualPcs   Int        @default(0)
+
+  planAt60Pct    Int        @default(0)
+  beamReady      Boolean    @default(false)
+  yarnStatus     String     @default("OK")
+  efficiencyPct  Decimal    @default(0) @db.Decimal(6, 2)
+  remarks        String?
+
+  createdById    String?
+  createdBy      User?      @relation("UserLoomAllocations", fields: [createdById], references: [id])
+
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([loomNumber, weekStart, salesOrderId])
+  @@index([salesOrderId])
+  @@index([soNumber])
+  @@index([weekStart])
+  @@index([loomNumber])
+}
+
+model StageRow {
+  id            String           @id @default(uuid())
+  salesOrderId  String
+  salesOrder    SalesOrder       @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  soNumber      String
+  stage         PlantStageType
+  date          DateTime         @default(now())
+  route         DyeingRouteType?
+  subStep       CspSubStep?
+  lotShade      String?
+  openingPcs    Int              @default(0)
+  inPcs         Int              @default(0)
+  outPcs        Int              @default(0)
+  rejectsPcs    Int              @default(0)
+  wipPcs        Int              @default(0)
+  remarks       String?
+
+  recordedById  String?
+  recordedBy    User?            @relation("UserStageRows", fields: [recordedById], references: [id])
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([salesOrderId, stage, date])
+  @@index([soNumber])
+  @@index([stage])
+}
+
+model TrimItem {
+  id            String     @id @default(uuid())
+  salesOrderId  String
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  soNumber      String
+  trimItem      String
+  status        TrimStatus @default(PENDING)
+  orderedDate   DateTime?
+  inHouseDate   DateTime?
+  remarks       String?
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([salesOrderId])
+  @@index([soNumber])
+  @@index([status])
+}
+
+model DispatchRecord {
+  id             String     @id @default(uuid())
+  dispatchNumber String     @unique
+  salesOrderId   String
+  salesOrder     SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  soNumber       String
+  dispatchDate   DateTime   @default(now())
+  dispatchedPcs  Int
+  vehicleNumber  String?
+  manifestNumber String?
+  remarks        String?
+
+  recordedById   String?
+  recordedBy     User?      @relation("UserDispatchRecords", fields: [recordedById], references: [id])
+
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([salesOrderId])
+  @@index([soNumber])
+  @@index([dispatchDate])
 }

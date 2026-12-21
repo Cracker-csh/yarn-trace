@@ -120,6 +120,12 @@ async function main() {
     { key: 'purchase_orders.edit', name: 'Edit Purchase Orders', module: 'COMMERCIAL' },
     { key: 'purchase_orders.cancel', name: 'Cancel Purchase Orders', module: 'COMMERCIAL' },
     { key: 'purchase_orders.manage_requirements', name: 'Manage PO Requirements', module: 'COMMERCIAL' },
+    { key: 'orders.view', name: 'View Order Master', module: 'COMMERCIAL' },
+    { key: 'orders.create', name: 'Create Sales Orders', module: 'COMMERCIAL' },
+    { key: 'orders.edit', name: 'Edit Sales Orders & Routing', module: 'COMMERCIAL' },
+    { key: 'orders.cancel', name: 'Cancel Sales Orders', module: 'COMMERCIAL' },
+    { key: 'plant.view', name: 'View Plant Production Flow & Stages', module: 'PLANT' },
+    { key: 'plant.manage', name: 'Manage Plant Stages, Beams, Looms & Dispatch', module: 'PLANT' },
     { key: 'products.view', name: 'View Output Products', module: 'PRODUCTS' },
     { key: 'products.create', name: 'Register Output Batch', module: 'PRODUCTS' },
     { key: 'products.edit', name: 'Edit Output Batch', module: 'PRODUCTS' },
@@ -164,7 +170,12 @@ async function main() {
     });
 
     // Assign inventory & commercial permissions to STOCK_HEAD
-    if (p.module === 'INVENTORY' || p.module === 'COMMERCIAL' || p.key === 'products.view') {
+    if (
+      p.module === 'INVENTORY' ||
+      p.module === 'COMMERCIAL' ||
+      p.key === 'products.view' ||
+      p.key === 'plant.view'
+    ) {
       await prisma.rolePermission.upsert({
         where: {
           roleId_permissionId: {
@@ -200,10 +211,12 @@ async function main() {
       });
     }
 
-    // Assign production, products, dashboard, and inventory view permissions to PRODUCTION_HEAD
+    // Assign production, plant, products, dashboard, and inventory view permissions to PRODUCTION_HEAD
     if (
       p.module === 'PRODUCTION' ||
+      p.module === 'PLANT' ||
       p.module === 'PRODUCTS' ||
+      p.key === 'orders.view' ||
       p.key === 'view_traceability' ||
       p.key === 'traceability.view' ||
       p.key === 'dashboard.view' ||
