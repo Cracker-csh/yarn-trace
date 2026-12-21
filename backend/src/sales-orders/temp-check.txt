@@ -1,2 +1,0 @@
-# Check for hidden characters in delete-sales-order.dto.ts
-powershell -ExecutionPolicy Bypass -File "C:\Users\AASIF\YarnTrace\backend\src\sales-orders\inspect.ps1"

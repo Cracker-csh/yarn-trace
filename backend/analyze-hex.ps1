@@ -1,1 +1,0 @@
-[System.IO.File]::ReadAllBytes('C:/Users/AASIF/YarnTrace/backend/src/inventory/inventory.service.ts').ToCharArray() | Where-Object { $_ -ne [System.Char][:0] } | ForEach-Object { Write-Output ("{0:X2}" -f $_.GetHashCode()).ToLower() }
