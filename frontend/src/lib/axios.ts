@@ -51,37 +51,99 @@ export const apiClient = axios.create({
   timeout: 15000,
 });
 
-let isRefreshing = false;
+let refreshPromise: Promise<string | null> | null = null;
 
-let failedQueue: Array<{
-  resolve: (value?: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
+const isTokenExpiringSoon = (token: string, bufferMs = 60_000): boolean => {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
+    if (!payload?.exp) return false;
+    return payload.exp * 1000 - Date.now() <= bufferMs;
+  } catch {
+    return false;
+  }
+};
 
-const processQueue = (error: Error | null, token: string | null = null) => {
-  failedQueue.forEach((promise) => {
-    if (error) {
-      promise.reject(error);
-    } else {
-      promise.resolve(token);
+const clearSessionAndRedirect = () => {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("yarntrace_access_token");
+  localStorage.removeItem("yarntrace_refresh_token");
+  localStorage.removeItem("yarntrace_user");
+  document.cookie =
+    "yarntrace_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+
+  if (!window.location.pathname.startsWith("/login")) {
+    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+  }
+};
+
+const performTokenRefresh = async (): Promise<string | null> => {
+  if (typeof window === "undefined") return null;
+  if (refreshPromise) return refreshPromise;
+
+  const refreshToken = localStorage.getItem("yarntrace_refresh_token");
+  if (!refreshToken) {
+    clearSessionAndRedirect();
+    return null;
+  }
+
+  refreshPromise = (async () => {
+    const currentBaseUrl = getApiBaseUrl();
+    const response = await axios.post(`${currentBaseUrl}/auth/refresh`, {
+      refreshToken,
+    });
+
+    const {
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
+      user,
+    } = response.data.data;
+
+    localStorage.setItem("yarntrace_access_token", newAccessToken);
+    localStorage.setItem("yarntrace_refresh_token", newRefreshToken);
+    document.cookie = `yarntrace_access_token=${encodeURIComponent(newAccessToken)}; path=/; max-age=604800; SameSite=Lax`;
+
+    if (user) {
+      localStorage.setItem("yarntrace_user", JSON.stringify(user));
     }
-  });
 
-  failedQueue = [];
+    return newAccessToken as string;
+  })();
+
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
 };
 
 /**
  * Request interceptor
  *
- * Dynamically resolves the API URL and attaches
- * the current access token when available.
+ * Dynamically resolves the API URL, proactively refreshes expiring tokens,
+ * and attaches the current access token when available.
  */
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  async (config: InternalAxiosRequestConfig) => {
     config.baseURL = getApiBaseUrl();
 
     if (typeof window !== "undefined") {
-      const token = localStorage.getItem("yarntrace_access_token");
+      let token = localStorage.getItem("yarntrace_access_token");
+      const isAuthEndpoint =
+        config.url?.includes("/auth/login") ||
+        config.url?.includes("/auth/refresh") ||
+        config.url?.includes("/auth/register");
+
+      if (token && !isAuthEndpoint && isTokenExpiringSoon(token)) {
+        try {
+          const refreshed = await performTokenRefresh();
+          if (refreshed) token = refreshed;
+        } catch {
+          // Allow normal 401 response flow to handle invalid refresh tokens
+        }
+      }
 
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -119,122 +181,26 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    /**
-     * Another request is already refreshing the token.
-     * Queue this request until the refresh finishes.
-     */
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({
-          resolve,
-          reject,
-        });
-      })
-        .then((token) => {
-          if (originalRequest.headers && token) {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-          }
-
-          originalRequest._retry = true;
-
-          return apiClient(originalRequest);
-        })
-        .catch((refreshError) => {
-          return Promise.reject(refreshError);
-        });
-    }
-
     originalRequest._retry = true;
-    isRefreshing = true;
 
-    // Refresh only makes sense in the browser
     if (typeof window === "undefined") {
-      isRefreshing = false;
-      return Promise.reject(error);
-    }
-
-    const currentBaseUrl = getApiBaseUrl();
-
-    const refreshToken = localStorage.getItem("yarntrace_refresh_token");
-
-    /**
-     * No refresh token:
-     * clear the local session and send the user
-     * back to the login page.
-     */
-    if (!refreshToken) {
-      isRefreshing = false;
-
-      localStorage.removeItem("yarntrace_access_token");
-      localStorage.removeItem("yarntrace_refresh_token");
-      localStorage.removeItem("yarntrace_user");
-      document.cookie = "yarntrace_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
-
-      if (!window.location.pathname.startsWith("/login")) {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
-      }
-
       return Promise.reject(error);
     }
 
     try {
-      /**
-       * Refresh the access token.
-       */
-      const response = await axios.post(`${currentBaseUrl}/auth/refresh`, {
-        refreshToken,
-      });
-
-      const {
-        accessToken: newAccessToken,
-        refreshToken: newRefreshToken,
-        user,
-      } = response.data.data;
-
-      localStorage.setItem("yarntrace_access_token", newAccessToken);
-      localStorage.setItem("yarntrace_refresh_token", newRefreshToken);
-      document.cookie = `yarntrace_access_token=${encodeURIComponent(newAccessToken)}; path=/; max-age=604800; SameSite=Lax`;
-
-      if (user) {
-        localStorage.setItem("yarntrace_user", JSON.stringify(user));
+      const newAccessToken = await performTokenRefresh();
+      if (!newAccessToken) {
+        return Promise.reject(error);
       }
 
-      /**
-       * Attach the new access token to the
-       * original failed request.
-       */
       if (originalRequest.headers) {
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       }
 
-      /**
-       * Release queued requests.
-       */
-      processQueue(null, newAccessToken);
-
-      /**
-       * Retry the original request.
-       */
       return apiClient(originalRequest);
     } catch (refreshError) {
-      /**
-       * Refresh token is invalid/expired.
-       * There is NO automatic admin login fallback.
-       */
-      processQueue(refreshError as Error, null);
-
-      localStorage.removeItem("yarntrace_access_token");
-      localStorage.removeItem("yarntrace_refresh_token");
-      localStorage.removeItem("yarntrace_user");
-      document.cookie = "yarntrace_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
-
-      if (!window.location.pathname.startsWith("/login")) {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
-      }
-
+      clearSessionAndRedirect();
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   }
 );
