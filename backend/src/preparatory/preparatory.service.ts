@@ -24,6 +24,39 @@ export class PreparatoryService {
   }
 
   /**
+   * Convert textile count labels (e.g. "2/20" -> 10, "1/10 KW" -> 10, "16s" -> 16)
+   * into effective single Ne count for Length * Ends / (Count * 1693).
+   */
+  public resolveNumericYarnCount(
+    yarnCount: string,
+    explicitCountNum?: number,
+  ): number {
+    if (explicitCountNum !== undefined && explicitCountNum > 0) {
+      return Number(explicitCountNum);
+    }
+
+    const label = (yarnCount || '').trim();
+    const plyMatch = label.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+    if (plyMatch) {
+      const ply = Number(plyMatch[1]);
+      const singleCount = Number(plyMatch[2]);
+      if (ply > 0 && singleCount > 0) {
+        return Number((singleCount / ply).toFixed(4));
+      }
+    }
+
+    const singleMatch = label.match(/(\d+(?:\.\d+)?)/);
+    if (singleMatch) {
+      const val = Number(singleMatch[1]);
+      if (val > 0) return val;
+    }
+
+    throw new BadRequestException(
+      `Unable to resolve numeric yarn count from "${yarnCount}". Please provide yarnCountNum.`,
+    );
+  }
+
+  /**
    * Presentation formula (Slide 7):
    * Yarn Used (KG) = Length * Ends / (Count * 1693)
    */
@@ -189,10 +222,14 @@ export class PreparatoryService {
       throw new ConflictException(`Beam "${cleanBeamNo}" already exists`);
     }
 
+    const resolvedCountNum = this.resolveNumericYarnCount(
+      dto.yarnCount,
+      dto.yarnCountNum,
+    );
     const yarnConsumedKg = this.calculateYarnConsumedKg(
       dto.lengthMade,
       dto.totalEnds,
-      dto.yarnCountNum,
+      resolvedCountNum,
     );
     const piecesEquivalent = this.calculatePiecesEquivalent(
       dto.lengthMade,
@@ -215,7 +252,7 @@ export class PreparatoryService {
           totalEnds: dto.totalEnds,
           tapePerPc: dto.tapePerPc ?? null,
           yarnCount: dto.yarnCount.trim(),
-          yarnCountNum: dto.yarnCountNum,
+          yarnCountNum: resolvedCountNum,
           lengthMade: dto.lengthMade,
           yarnConsumedKg,
           piecesEquivalent,

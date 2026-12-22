@@ -38,7 +38,8 @@
 - **Backend (`cd backend`):**
   - `npx tsc --noEmit` — passed (exit code `0`)
   - `npx nest build` — passed (exit code `0`)
-  - `npm test` (`jest --config jest.config.js`) — **20/20 suites passed**; **140 passed, 11 skipped, 151 total** *(the 11 skipped tests belong to `src/reports/excel-reconciliation.spec.ts` when local Excel source workbooks are absent at `C:\Users\mitro\Downloads\`)*
+  - `npm test` (`jest --config jest.config.js`) — **20/20 suites passed**; **143 passed, 11 skipped, 154 total** *(includes `2/20 -> 10` count conversion `118.13 kg`, `0 + 4,600 - 2,760 - 31 = 1,809` WIP, `12,500 - 9,280 = 3,220` procurement, and Delay Dashboard bucket coverage; the 11 skipped tests belong to `src/reports/excel-reconciliation.spec.ts` when local Excel source workbooks are absent at `C:\Users\mitro\Downloads\`)*
+  - **Senior Gap Audit (`TSK-041`–`TSK-049`):** See [YARNTRACE_FINAL_AUDIT_REPORT.md](file:///d:/YarnTrace-main/YARNTRACE_FINAL_AUDIT_REPORT.md) Sections 7–8 for the full Gap Matrix and `BLOCKED` client clarifications.
   - **Live DB E2E & HTTP Security Audit:** Full isolated workflow (`LOT-E2E` → Orders → 103% ceiling → Beams → Looms → WIP stages → Trims/Clarity/Dispatch → Delays/Procurement/DPR) passed end-to-end; HTTP security verified `200` `/api/v1/health`, `401` unauthenticated, `403` `VIEWER` write guard, `400` DTO validation, and `0` `passwordHash` leaks.
 - **Frontend (`cd frontend`):**
   - `npx tsc --noEmit` — passed (exit code `0`)

@@ -58,12 +58,12 @@ export class CreateBeamDto {
   @IsString()
   yarnCount: string;
 
-  @ApiProperty({ example: 10, description: 'Numeric yarn count (Ne) for formula Length * Ends / (Count * 1693)' })
-  @IsNotEmpty()
+  @ApiPropertyOptional({ example: 10, description: 'Numeric yarn count (Ne); auto-converted from folded counts like 2/20 -> 10 if omitted' })
+  @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0.1)
-  yarnCountNum: number;
+  yarnCountNum?: number;
 
   @ApiProperty({ example: 320, description: 'Length made in meters' })
   @IsNotEmpty()

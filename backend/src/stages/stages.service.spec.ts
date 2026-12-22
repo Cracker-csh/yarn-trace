@@ -131,4 +131,29 @@ describe('StagesService', () => {
     expect(res.wipPcs).toBe(140);
     expect(res.route).toBe(DyeingRouteType.FABRIC);
   });
+
+  it('verifies exact WIP compliance scenario: 0 + 4,600 - 2,760 - 31 = 1,809 pieces', async () => {
+    expect(service.computeWip(0, 4600, 2760, 31)).toBe(1809);
+
+    prisma.salesOrder.findFirst.mockResolvedValue(
+      makeOrder({
+        orderPcs: 5000,
+        loomAllocations: [
+          { monActualPcs: 4600, tueActualPcs: 0, wedActualPcs: 0, thuActualPcs: 0, friActualPcs: 0, satActualPcs: 0, sunActualPcs: 0 },
+        ],
+      }),
+    );
+    prisma.stageRow.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'sr-wip', ...data }));
+
+    const row = await service.create({
+      soNumber: '5992',
+      stage: PlantStageType.GREY_FOLDING,
+      inPcs: 4600,
+      outPcs: 2760,
+      rejectsPcs: 31,
+    });
+
+    expect(row.openingPcs).toBe(0);
+    expect(row.wipPcs).toBe(1809);
+  });
 });

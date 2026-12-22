@@ -154,4 +154,100 @@ describe('PlantRollupService', () => {
     expect(dpr.rows[0].cspPackedPcs).toBe(280);
     expect(dpr.rows[0].shearedOutPcs).toBeNull();
   });
+
+  it('classifies ON_TIME (>5d), AT_RISK (<=5d), and LATE (>0d overdue) and groups by stuck stage & cause', async () => {
+    jest.spyOn(flowService, 'getProductionFlow').mockResolvedValue({
+      rows: [
+        {
+          id: 'on-time',
+          soNumber: '6101',
+          buyerPo: 'PO-1',
+          customerId: 'c1',
+          customerName: 'A',
+          customerCode: 'A',
+          design: 'D1',
+          orderType: 'STANDARD',
+          weave: OrderWeaveType.DOBBY,
+          dyeing: OrderDyeingType.FABRIC,
+          finish: OrderFinishType.NON_VELOUR,
+          jobWork: false,
+          orderPcs: 100,
+          dispatchDate: new Date('2026-12-30T00:00:00.000Z'), // -8d from Dec 22 -> ON_TIME
+          orderValue: 50000,
+          buyerClarityOk: true,
+          delayCause: null,
+          rolledUpStatus: PlantOrderStatus.RUNNING,
+          balancePcs: 100,
+          currentStage: 'Weaving',
+          flowCheck: { hasWarning: false, warnings: [] },
+          blocker: null,
+          stages: {} as any,
+          metrics: {} as any,
+        },
+        {
+          id: 'at-risk',
+          soNumber: '6102',
+          buyerPo: 'PO-2',
+          customerId: 'c1',
+          customerName: 'B',
+          customerCode: 'B',
+          design: 'D2',
+          orderType: 'STANDARD',
+          weave: OrderWeaveType.DOBBY,
+          dyeing: OrderDyeingType.FABRIC,
+          finish: OrderFinishType.NON_VELOUR,
+          jobWork: false,
+          orderPcs: 200,
+          dispatchDate: new Date('2026-12-26T00:00:00.000Z'), // -4d from Dec 22 -> AT_RISK (within 5 days)
+          orderValue: 80000,
+          buyerClarityOk: true,
+          delayCause: 'Trims Pending',
+          rolledUpStatus: PlantOrderStatus.BLOCKED,
+          balancePcs: 200,
+          currentStage: 'CSP',
+          flowCheck: { hasWarning: false, warnings: [] },
+          blocker: 'Trims Pending',
+          stages: {} as any,
+          metrics: {} as any,
+        },
+        {
+          id: 'dispatched-done',
+          soNumber: '6103',
+          buyerPo: 'PO-3',
+          customerId: 'c1',
+          customerName: 'C',
+          customerCode: 'C',
+          design: 'D3',
+          orderType: 'STANDARD',
+          weave: OrderWeaveType.DOBBY,
+          dyeing: OrderDyeingType.FABRIC,
+          finish: OrderFinishType.NON_VELOUR,
+          jobWork: false,
+          orderPcs: 100,
+          dispatchDate: new Date('2026-12-10T00:00:00.000Z'), // Finished -> excluded
+          orderValue: 99000,
+          buyerClarityOk: true,
+          delayCause: null,
+          rolledUpStatus: PlantOrderStatus.DISPATCHED,
+          balancePcs: 0,
+          currentStage: 'Dispatched',
+          flowCheck: { hasWarning: false, warnings: [] },
+          blocker: null,
+          stages: {} as any,
+          metrics: {} as any,
+        },
+      ],
+      summary: {} as any,
+    });
+
+    const delays = await service.getManagementDelays(new Date('2026-12-22T10:00:00.000Z'));
+
+    expect(delays.summary.totalActiveOrders).toBe(2);
+    expect(delays.summary.onTimeCount).toBe(1);
+    expect(delays.summary.atRiskCount).toBe(1);
+    expect(delays.summary.lateCount).toBe(0);
+    expect(delays.summary.totalValueAtRisk).toBe(80000);
+    expect(delays.byStage).toEqual([{ stage: 'CSP', count: 1 }]);
+    expect(delays.byCause).toEqual([{ cause: 'Trims Pending', count: 1 }]);
+  });
 });
