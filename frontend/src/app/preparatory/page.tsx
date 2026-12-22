@@ -431,7 +431,23 @@ export default function PreparatoryPage() {
                 <Label className="text-xs font-semibold mb-1 block">Yarn Count Label *</Label>
                 <Input
                   value={yarnCount}
-                  onChange={(e) => setYarnCount(e.target.value)}
+                  onChange={(e) => {
+                    const nextLabel = e.target.value;
+                    setYarnCount(nextLabel);
+                    const plyMatch = nextLabel.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+                    if (plyMatch) {
+                      const ply = Number(plyMatch[1]);
+                      const single = Number(plyMatch[2]);
+                      if (ply > 0 && single > 0) {
+                        setYarnCountNum(String(Number((single / ply).toFixed(4))));
+                      }
+                    } else {
+                      const singleMatch = nextLabel.match(/(\d+(?:\.\d+)?)/);
+                      if (singleMatch && Number(singleMatch[1]) > 0) {
+                        setYarnCountNum(singleMatch[1]);
+                      }
+                    }
+                  }}
                   required
                   className="h-9 text-xs"
                 />

@@ -41,6 +41,27 @@ describe('PreparatoryService', () => {
     expect(yarnKg).toBeCloseTo(79.3857, 4);
   });
 
+  it('converts 2/20 count to effective count 10 and computes 1,000m * 2,000 ends = ~118.13 kg', async () => {
+    expect(service.resolveNumericYarnCount('2/20')).toBe(10);
+    expect(service.resolveNumericYarnCount('2/20 KW')).toBe(10);
+
+    prisma.salesOrder.findFirst.mockResolvedValue({ id: 'so-1', soNumber: '5992' });
+    prisma.beam.findFirst.mockResolvedValue(null);
+    prisma.beam.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'b-220', ...data }));
+
+    const beam = await service.create({
+      soNumber: '5992',
+      beamNumber: 'B-220',
+      beamType: BeamType.PILE,
+      totalEnds: 2000,
+      yarnCount: '2/20',
+      lengthMade: 1000,
+    });
+
+    expect(beam.yarnCountNum).toBe(10);
+    expect(beam.yarnConsumedKg).toBeCloseTo(118.13, 2);
+  });
+
   it('sends direct-warp beams to SIZING_QUEUE by default and blocks loom allocation until READY', async () => {
     prisma.salesOrder.findFirst.mockResolvedValue({ id: 'so-1', soNumber: '5992' });
     prisma.beam.findFirst.mockResolvedValue(null);

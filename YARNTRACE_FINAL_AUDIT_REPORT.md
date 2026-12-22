@@ -86,7 +86,7 @@ Executed live against Supabase PostgreSQL via isolated NestJS `AppModule` execut
 | :--- | :--- | :--- |
 | **Backend TypeScript** | `cd backend && npx tsc --noEmit` | Passed (`0` errors) |
 | **Backend Build** | `cd backend && npx nest build` | Passed |
-| **Backend Jest Suite** | `cd backend && npm test` | **20/20 suites passed** (`140 passed, 11 skipped, 151 total`) |
+| **Backend Jest Suite** | `cd backend && npm test` | **20/20 suites passed** (`143 passed, 11 skipped, 154 total`) |
 | **HTTP Security & DTO Audit** | Ephemeral Nest HTTP server (`verify_http_security.js`) | `GET /api/v1/health` → `200`; Unauthenticated plant routes → `401`; Temporary `VIEWER` user POSTs on 6 plant write endpoints → `403`; Invalid/extra DTO properties → `400`; All 10 plant GET endpoints → `200` with zero `passwordHash` leakage |
 | **Frontend TypeScript** | `cd frontend && npx tsc --noEmit` | Passed (`0` errors) |
 | **Frontend Unit Tests** | `cd frontend && npm test` (`node --test`) | **8/8 passed** (`0` failed, `0` skipped) |
@@ -101,7 +101,47 @@ Executed live against Supabase PostgreSQL via isolated NestJS `AppModule` execut
 
 ---
 
-## 6. Remaining Operational Notes & VPS Deployment Dependencies
+## 6. Senior Gap Document Compliance Audit (TSK-041 to TSK-049)
+
+> **Source Document Disclosure:** The senior-provided PDF `"Phase 1: Orders and Tracking"` was **not attached or present** in the repository or upload folder during this audit. Verification below checks every requirement, formula, permission, linkage rule, and acceptance criterion specified in `TSK-041`–`TSK-049` of the compliance prompt alongside `YarnTrace_Plant_Modules_Plan.pptx`.
+
+### Defect Fixed During TSK Compliance Audit
+- **`TSK-043` Folded Yarn Count Conversion (`2/20` → `10`):** Added `resolveNumericYarnCount()` in [preparatory.service.ts](file:///d:/YarnTrace-main/backend/src/preparatory/preparatory.service.ts) (making `yarnCountNum` optional in [beam.dto.ts](file:///d:/YarnTrace-main/backend/src/preparatory/dto/beam.dto.ts)) and auto-conversion in [preparatory/page.tsx](file:///d:/YarnTrace-main/frontend/src/app/preparatory/page.tsx) so `"2/20"` converts to effective count `10` and `1,000 m × 2,000 ends` yields `118.1335 kg` (`~118.13 kg`) before wastage.
+
+### TSK-041 to TSK-049 Compliance Gap Matrix
+
+| Task ID | Requirement | Code location | Test evidence | Status | Remaining work |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **TSK-041** | **Order Routing:** Order Master with Customer/Buyer PO/Design/Order Pcs/Dispatch Date, routing (`DOBBY`/`JACQUARD`, `FABRIC`/`YARN`, `VELOUR`/`NON_VELOUR`, `jobWork`), SO linkage & RBAC | `backend/src/orders/*`, `backend/prisma/schema.prisma` (`SalesOrder`), `frontend/src/app/orders/*`, `frontend/src/hooks/usePermissions.ts` | `orders.service.spec.ts` (3/3 passed), `verify_http_security.js` (`401`/`403`/`400`), live DB E2E | **PARTIAL** | Clarify skipped stages for **yarn-dyed** and **job-work** orders (currently only `NON_VELOUR` skips Shearing); attach PDF if additional fields exist |
+| **TSK-042** | **Production Flow:** Central 8-stage pieces spine (`Yarn`, `Beam`, `Woven`, `Grey Fold`, `Dyed`, `Sheared`, `CSP`, `Dispatched`), `N/A` skipped stages, prior-stage caps, balance, 103% buffer | `backend/src/production-flow/production-flow.service.ts`, `backend/src/inventory/inventory.service.ts` (`* 1.03`), `frontend/src/app/production-flow/page.tsx` | `production-flow.service.spec.ts`, `inventory.service.spec.ts` (103% ceiling), live DB E2E | **PARTIAL** | Confirm whether **103% buffer** applies only to Yarn Issuance (currently enforced) or also Woven-vs-Order Pcs; apply `BLOCKED` yarn-dyed/job-work N/A rules once answered |
+| **TSK-043** | **Beam Log:** Warping/sizing beams linked to SO, `Length × Ends ÷ (Count × 1693)`, count conversion (`2/20` → `10`), `1,000 × 2,000` at `2/20` ≈ `118.13 kg`, sizing queue, RBAC | `backend/src/preparatory/preparatory.service.ts`, `beam.dto.ts`, `frontend/src/app/preparatory/page.tsx` | `preparatory.service.spec.ts` (`2/20`→`10`, `118.13 kg` verified), live DB E2E | **PARTIAL** | Core formula & conversion **PASS**; confirm with client whether **direct-warp beams feed sizing** (currently `isDirectWarp: true` defaults to `SIZING_QUEUE`) |
+| **TSK-044** | **Weekly Loom Plan:** Weekly loom × day grid, SO & READY beam link, yarn shortage flag, daily actuals, Efficiency `%`, RBAC | `backend/src/loom-plan/loom-plan.service.ts`, `frontend/src/app/loom-plan/page.tsx`, `weaving/page.tsx` | `loom-plan.service.spec.ts`, live DB E2E (beam gate + eff %) | **PARTIAL** | Confirm exact client definition of **"Plan at 60% efficiency"** (currently uses explicit `planAt60Pct` or `Math.round(totalPlanned * 0.6)`) |
+| **TSK-045** | **Stage Screens:** Reusable WIP screen/service (`GREY_FOLDING`, `DYEING`, `SHEARING`, `CSP`), `0 + 4,600 − 2,760 − 31 = 1,809`, prior-stage cap, non-velour Shearing block, Fabric/Yarn routes, RBAC | `backend/src/stages/stages.service.ts`, `frontend/src/components/plant/StageWipLedger.tsx`, `app/{folding,dyeing,shearing,csp}/page.tsx` | `stages.service.spec.ts` (`0 + 4,600 - 2,760 - 31 = 1,809` & prior-stage cap passed), live DB E2E | **PASS** | None (unless PDF adds extra stage fields) |
+| **TSK-046** | **Trims and Blockers:** SO-linked trims (`PENDING`/`ORDERED`/`IN_HOUSE`), buyer clarity flag, packing-pending gate, over-dispatch prevention, RBAC | `backend/src/dispatch/dispatch.service.ts`, `frontend/src/app/dispatch/page.tsx`, `trims/page.tsx` | `dispatch.service.spec.ts` (4/4 passed), live DB E2E (all blockers + over-dispatch verified) | **PASS** | None |
+| **TSK-047** | **Delay Dashboard:** Unfinished orders classified On-Time (`>5d`), At-Risk (`<=5d`), Late (`>0d`), `Days Late`, stuck stage, cause, Value at Risk, SO drill-down | `backend/src/plant-rollup/plant-rollup.service.ts` (`getManagementDelays`), `frontend/src/app/dashboard/page.tsx` | `plant-rollup.service.spec.ts` (all 3 buckets, stuck stage, cause, `totalValueAtRisk` passed), live DB E2E | **PARTIAL** | Confirm exact **Value at Risk** formula (full `orderValue` vs remaining balance value; `LATE` only vs `LATE + AT_RISK`) |
+| **TSK-048** | **DPR:** Buyer-PO-wise Daily Production Report reading real SO, beam, weaving, stage (`PACK` only), dispatch records + `.xlsx` export | `backend/src/plant-rollup/plant-rollup.service.ts` (`getDprReport`, `exportDprExcel`), `frontend/src/app/dpr/page.tsx` | `plant-rollup.service.spec.ts` (buyer-PO DPR + `PACK` filter + `N/A` shear passed), live DB E2E | **BLOCKED** | **Client's sample DPR report format** required before finalizing exact layout/columns |
+| **TSK-049** | **Net to Procure:** Count-wise `Outstanding Required − Available Stock (All Locations)`, `12,500 − 9,280 = 3,220 kg`, covered `<= 0`, Raise PO modal | `backend/src/plant-rollup/plant-rollup.service.ts` (`getNetToProcure`), `frontend/src/app/procurement/page.tsx`, `CreatePOModal.tsx` | `plant-rollup.service.spec.ts` (`12,500 - 9,280 = 3,220` passed), live DB E2E | **PASS** | None |
+
+---
+
+## 7. Client Clarifications (`BLOCKED` — Do Not Assume or Hardcode)
+
+The following items are **BLOCKED** pending written confirmation from the client / senior specification PDF (`"Phase 1: Orders and Tracking"`):
+
+1. **Stages skipped by yarn-dyed orders (`OrderDyeingType.YARN`):**
+   - Current behavior: `DYEING` remains active as upstream Yarn Dyeing, and `GREY_FOLDING` remains active. Confirm which downstream/mid stages (`GREY_FOLDING`, Fabric `DYEING`, etc.) should display `N/A` for yarn-dyed orders.
+2. **Stages skipped by job-work orders (`jobWork === true`):**
+   - Current behavior: Flag is stored on `SalesOrder` (`jobWork: boolean`), and no stages are automatically marked `N/A`. Confirm exact stages skipped by job-work orders (e.g., Yarn/Procurement/Weaving/etc.).
+3. **Meaning of "Plan at 60% efficiency":**
+   - Current behavior: Uses user-supplied `planAt60Pct` when entered, falling back to `Math.round(totalPlanned * 0.6)` if omitted. Confirm whether daily planned pieces entered on Loom Plan already represent 60% efficiency target OR 100% loom capacity to multiply by `0.60`.
+4. **Whether direct-warp beams feed sizing:**
+   - Current behavior: `isDirectWarp: true` assigns `BeamStatus.SIZING_QUEUE` before `READY`. Confirm whether direct-warp beams feed sizing or bypass directly to weaving (`READY`), vs warper/sectional beams feeding sizing.
+5. **Exact value-at-risk calculation:**
+   - Current behavior: Sums full `orderValue` across unfinished orders flagged `LATE` or `AT_RISK` (`<= 5` days to dispatch). Confirm whether Value at Risk uses full `orderValue` or prorated `(balancePcs / orderPcs) * orderValue`, and whether `AT_RISK` orders are included alongside `LATE` orders.
+6. **Client Sample DPR Format (`TSK-048`) & Senior PDF (`"Phase 1: Orders and Tracking"`):**
+   - Client's sample DPR format has not been provided yet, so final DPR column grouping/formatting cannot be locked. Additionally, upload `"Phase 1: Orders and Tracking"` PDF to cross-check any PDF-only field requirements not listed in the prompt summary.
+
+## 8. Remaining Operational Notes & VPS Deployment Dependencies
 
 - **Local Windows Running Server:** Port `4000` (`node dist/main`) and Port `3000` were already running in external user terminals (`EADDRINUSE` observed when launching secondary servers). **Restart the running backend server** so it loads the newly rebuilt `backend/dist/` output containing the Prisma transaction timeout fix, DPR CSP fix, and Orders `findOne` fix.
 - **VPS Deployment Dependencies (No Docker):**
