@@ -24,23 +24,17 @@ import {
   Tag,
   ShoppingBag,
   FileSpreadsheet,
+  CalendarClock,
 } from "lucide-react";
 import { NavItem } from "../types/navigation";
 
 export const NAVIGATION_ITEMS: NavItem[] = [
-  // MAIN CORE WORKFLOW
+  // MAIN
   {
     title: "Dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
     section: "MAIN",
-  },
-  {
-    title: "Stock Workflow",
-    href: "/workflow",
-    icon: Kanban,
-    section: "MAIN",
-    requiredPermission: "view_inventory",
   },
   {
     title: "Inventory",
@@ -57,21 +51,65 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     requiredPermission: "view_inventory",
   },
   {
-    title: "Production",
-    href: "/production",
-    icon: Factory,
-    section: "MAIN",
-    requiredPermission: "manage_production",
-  },
-  {
     title: "Traceability",
     href: "/traceability",
     icon: Network,
     section: "MAIN",
     requiredPermission: "view_traceability",
   },
+  {
+    title: "Stock Workflow",
+    href: "/workflow",
+    icon: Kanban,
+    section: "MAIN",
+    requiredPermission: "view_inventory",
+  },
+  {
+    title: "Production Board",
+    href: "/production",
+    icon: Factory,
+    section: "MAIN",
+    requiredPermission: "manage_production",
+  },
 
-  // PLANT TRACKER SPINE & STAGES
+  // COMMERCIAL
+  {
+    title: "Orders",
+    href: "/orders",
+    icon: ClipboardList,
+    section: "COMMERCIAL",
+    requiredPermission: "view_inventory",
+  },
+  {
+    title: "Purchase Orders",
+    href: "/purchase-orders",
+    icon: ShoppingCart,
+    section: "COMMERCIAL",
+    requiredPermission: "manage_purchase_orders",
+  },
+  {
+    title: "Procurement",
+    href: "/procurement",
+    icon: ShoppingBag,
+    section: "COMMERCIAL",
+    requiredPermission: "manage_purchase_orders",
+  },
+  {
+    title: "Parties & Suppliers",
+    href: "/parties",
+    icon: Users2,
+    section: "COMMERCIAL",
+    requiredPermission: "manage_parties",
+  },
+  {
+    title: "Products",
+    href: "/products",
+    icon: Layers,
+    section: "COMMERCIAL",
+    requiredPermission: "view_inventory",
+  },
+
+  // PLANT OPERATIONS
   {
     title: "Production Flow",
     href: "/production-flow",
@@ -135,85 +173,56 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     section: "PLANT",
     requiredPermission: "view_inventory",
   },
-
-  // COMMERCIAL & OUTPUT
-  {
-    title: "Orders",
-    href: "/orders",
-    icon: ClipboardList,
-    section: "COMMERCIAL",
-    requiredPermission: "view_inventory",
-  },
   {
     title: "Trims",
     href: "/trims",
     icon: Tag,
-    section: "COMMERCIAL",
+    section: "PLANT",
     requiredPermission: "view_inventory",
   },
+
+  // REPORTING
   {
-    title: "Procurement",
-    href: "/procurement",
-    icon: ShoppingBag,
-    section: "COMMERCIAL",
-    requiredPermission: "manage_purchase_orders",
+    title: "Management Delays",
+    href: "/dashboard?tab=delays",
+    icon: CalendarClock,
+    section: "REPORTING",
   },
   {
-    title: "Purchase Orders",
-    href: "/purchase-orders",
-    icon: ShoppingCart,
-    section: "COMMERCIAL",
-    requiredPermission: "manage_purchase_orders",
-  },
-  {
-    title: "Products",
-    href: "/products",
-    icon: Layers,
-    section: "COMMERCIAL",
-    requiredPermission: "view_inventory",
-  },
-  {
-    title: "Parties & Suppliers",
-    href: "/parties",
-    icon: Users2,
-    section: "COMMERCIAL",
-    requiredPermission: "manage_parties",
-  },
-  {
-    title: "Reports & Analytics",
-    href: "/reports",
-    icon: BarChart3,
-    section: "COMMERCIAL",
+    title: "Buyer-PO DPR",
+    href: "/dpr",
+    icon: FileSpreadsheet,
+    section: "REPORTING",
     requiredPermission: "view_reports",
   },
   {
-    title: "DPR Report",
-    href: "/dpr",
-    icon: FileSpreadsheet,
-    section: "COMMERCIAL",
+    title: "Reports",
+    href: "/reports",
+    icon: BarChart3,
+    section: "REPORTING",
     requiredPermission: "view_reports",
   },
 
-  // GOVERNANCE & ACCESS
+  // ADMINISTRATION
   {
     title: "Users",
     href: "/users",
     icon: UserCog,
-    section: "GOVERNANCE",
+    section: "ADMINISTRATION",
     requiredPermission: "manage_users",
   },
   {
     title: "Roles & Permissions",
     href: "/roles-permissions",
     icon: ShieldCheck,
-    section: "GOVERNANCE",
+    section: "ADMINISTRATION",
     requiredPermission: "manage_roles",
   },
   {
     title: "Audit Logs",
     href: "/audit-logs",
     icon: FileClock,
-    section: "GOVERNANCE",
+    section: "ADMINISTRATION",
     requiredPermission: "view_audit_logs",
   },
 ];

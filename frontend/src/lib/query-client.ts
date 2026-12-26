@@ -4,8 +4,8 @@ export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60 * 1000, // 1 minute
-        gcTime: 5 * 60 * 1000, // 5 minutes
+        staleTime: 3 * 60 * 1000, // 3 minutes (mutations invalidate affected keys immediately)
+        gcTime: 15 * 60 * 1000, // 15 minutes
         retry: 1,
         refetchOnWindowFocus: false,
       },

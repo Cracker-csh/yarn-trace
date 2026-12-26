@@ -86,9 +86,10 @@ export default function LoomPlanPage() {
   };
 
   const { data: ordersRes } = useQuery<{ orders: SalesOrderSummaryItem[] }>({
-    queryKey: ["orders", "for-loom"],
+    queryKey: ["orders", "dropdown"],
     queryFn: async () => ({ orders: (await apiClient.get("/orders")).data.data }),
-    staleTime: 30_000,
+    enabled: isAllocOpen,
+    staleTime: 180_000,
   });
 
   const { data, isLoading, isFetching, refetch } = useQuery<{
@@ -103,7 +104,7 @@ export default function LoomPlanPage() {
   }>({
     queryKey: ["loom-plan"],
     queryFn: async () => (await apiClient.get("/loom-plan")).data.data,
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const allocMutation = useMutation({
@@ -188,86 +189,84 @@ export default function LoomPlanPage() {
         <StatCard title="Yarn Shortages" value={summary.yarnShortCount} subtitle="Orders short yarn" icon={AlertTriangle} accentColor="brand" />
       </div>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : allocations.length === 0 ? (
-          <EmptyState
-            icon={Grid}
-            title="No Weekly Loom Allocations"
-            description="Ensure a beam is marked READY in Preparatory, then allocate a loom to schedule weekly pieces."
-            actionLabel={canManagePlant ? "Allocate Loom" : undefined}
-            onAction={canManagePlant ? () => setIsAllocOpen(true) : undefined}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={Grid}
+              title="No Weekly Loom Allocations"
+              description="Ensure a beam is marked READY in Preparatory, then allocate a loom to schedule weekly pieces."
+              actionLabel={canManagePlant ? "Allocate Loom" : undefined}
+              onAction={canManagePlant ? () => setIsAllocOpen(true) : undefined}
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">Loom</th>
-                  <th className="py-3 px-3">SO &amp; Design</th>
-                  <th className="py-3 px-3">Beam</th>
-                  <th className="py-3 px-3">Yarn</th>
-                  <th className="py-3 px-2 text-right">Mon</th>
-                  <th className="py-3 px-2 text-right">Tue</th>
-                  <th className="py-3 px-2 text-right">Wed</th>
-                  <th className="py-3 px-2 text-right">Thu</th>
-                  <th className="py-3 px-2 text-right">Fri</th>
-                  <th className="py-3 px-2 text-right">Sat</th>
-                  <th className="py-3 px-3 text-right">Actual / 60% Plan</th>
-                  <th className="py-3 px-3 text-right">Eff %</th>
-                  {canManagePlant && <th className="py-3 px-3 text-right">Weaving</th>}
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">Loom</th>
+                  <th className="py-2.5 px-3">SO &amp; Design</th>
+                  <th className="py-2.5 px-3">Beam</th>
+                  <th className="py-2.5 px-3">Yarn</th>
+                  <th className="py-2.5 px-2 text-right">Mon</th>
+                  <th className="py-2.5 px-2 text-right">Tue</th>
+                  <th className="py-2.5 px-2 text-right">Wed</th>
+                  <th className="py-2.5 px-2 text-right">Thu</th>
+                  <th className="py-2.5 px-2 text-right">Fri</th>
+                  <th className="py-2.5 px-2 text-right">Sat</th>
+                  <th className="py-2.5 px-3 text-right">Actual / 60% Plan</th>
+                  <th className="py-2.5 px-3 text-right">Eff %</th>
+                  {canManagePlant && <th className="py-2.5 px-3 text-right">Weaving</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {allocations.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900">{row.loomNumber}</td>
-                    <td className="py-3 px-3">
+                  <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{row.loomNumber}</td>
+                    <td className="py-2.5 px-3">
                       <div className="font-mono font-semibold text-slate-800">{row.soNumber}</div>
-                      <div className="text-[11px] text-slate-400 truncate max-w-[140px]">{row.designGsm || "—"}</div>
+                      <div className="text-[11px] text-slate-500 truncate max-w-[140px]">{row.designGsm || "—"}</div>
                     </td>
-                    <td className="py-3 px-3">
-                      <Badge
-                        variant="outline"
-                        className={
-                          row.beamReady
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-red-50 text-red-700 border-red-200"
-                        }
-                      >
+                    <td className="py-2.5 px-3">
+                      <Badge variant={row.beamReady ? "success" : "destructive"}>
                         {row.beamReady ? "Ready" : "Wait"}
                       </Badge>
                     </td>
-                    <td className="py-3 px-3">
-                      <Badge
-                        variant="outline"
-                        className={
-                          row.yarnStatus === "OK"
-                            ? "bg-slate-50 text-slate-700 border-slate-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                        }
-                      >
+                    <td className="py-2.5 px-3">
+                      <Badge variant={row.yarnStatus === "OK" ? "secondary" : "warning"}>
                         {row.yarnStatus}
                       </Badge>
                     </td>
-                    <td className="py-3 px-2 text-right font-mono">{row.monActualPcs || row.monPlanPcs}</td>
-                    <td className="py-3 px-2 text-right font-mono">{row.tueActualPcs || row.tuePlanPcs}</td>
-                    <td className="py-3 px-2 text-right font-mono">{row.wedActualPcs || row.wedPlanPcs}</td>
-                    <td className="py-3 px-2 text-right font-mono">{row.thuActualPcs || row.thuPlanPcs}</td>
-                    <td className="py-3 px-2 text-right font-mono">{row.friActualPcs || row.friPlanPcs}</td>
-                    <td className="py-3 px-2 text-right font-mono">{row.satActualPcs || row.satPlanPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono">
-                      <span className="font-bold text-slate-900">{row.totalActual}</span>
+                    <td className="py-2.5 px-2 text-right font-mono">{row.monActualPcs || row.monPlanPcs}</td>
+                    <td className="py-2.5 px-2 text-right font-mono">{row.tueActualPcs || row.tuePlanPcs}</td>
+                    <td className="py-2.5 px-2 text-right font-mono">{row.wedActualPcs || row.wedPlanPcs}</td>
+                    <td className="py-2.5 px-2 text-right font-mono">{row.thuActualPcs || row.thuPlanPcs}</td>
+                    <td className="py-2.5 px-2 text-right font-mono">{row.friActualPcs || row.friPlanPcs}</td>
+                    <td className="py-2.5 px-2 text-right font-mono">{row.satActualPcs || row.satPlanPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">
+                      <span className="font-semibold text-slate-900">{row.totalActual}</span>
                       <span className="text-slate-400"> / {row.planAt60Pct}</span>
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-brand-700">
-                      {row.efficiencyPct}%
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold">
+                      <span
+                        className={
+                          row.efficiencyPct >= 100
+                            ? "text-emerald-700"
+                            : row.efficiencyPct >= 85
+                              ? "text-brand-700"
+                              : "text-amber-700"
+                        }
+                      >
+                        {row.efficiencyPct}%
+                      </span>
                     </td>
                     {canManagePlant && (
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-2.5 px-3 text-right">
                         <Button
                           size="sm"
                           variant="outline"
@@ -355,10 +354,18 @@ export default function LoomPlanPage() {
                 ["Sat", satPlan, setSatPlan],
               ].map(([lbl, val, setter]: any) => (
                 <div key={lbl}>
-                  <Label className="text-[11px] font-semibold mb-1 block">{lbl}</Label>
+                  <Label className="text-[11px] font-medium mb-1 block">{lbl}</Label>
                   <Input type="number" min={0} value={val} onChange={(e) => setter(e.target.value)} className="h-8 text-xs font-mono" />
                 </div>
               ))}
+            </div>
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between text-xs tabular-nums">
+              <span className="text-slate-600">
+                Weekly Total: <strong className="font-mono text-slate-900">{(Number(monPlan || 0) + Number(tuePlan || 0) + Number(wedPlan || 0) + Number(thuPlan || 0) + Number(friPlan || 0) + Number(satPlan || 0)).toLocaleString()} pcs</strong>
+              </span>
+              <span className="text-slate-600">
+                Plan @ 60%: <strong className="font-mono text-brand-700">{Math.round((Number(monPlan || 0) + Number(tuePlan || 0) + Number(wedPlan || 0) + Number(thuPlan || 0) + Number(friPlan || 0) + Number(satPlan || 0)) * 0.6).toLocaleString()} pcs</strong>
+              </span>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsAllocOpen(false)}>Cancel</Button>
@@ -397,7 +404,7 @@ export default function LoomPlanPage() {
                 ] as const
               ).map(([lbl, key]) => (
                 <div key={key}>
-                  <Label className="text-[11px] font-semibold mb-1 block">{lbl}</Label>
+                  <Label className="text-[11px] font-medium mb-1 block">{lbl}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -413,6 +420,44 @@ export default function LoomPlanPage() {
                 </div>
               ))}
             </div>
+            {editingActuals && (
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between text-xs tabular-nums">
+                <span className="text-slate-600">
+                  Total Actual:{" "}
+                  <strong className="font-mono text-slate-900">
+                    {(
+                      actualValues.monActualPcs +
+                      actualValues.tueActualPcs +
+                      actualValues.wedActualPcs +
+                      actualValues.thuActualPcs +
+                      actualValues.friActualPcs +
+                      actualValues.satActualPcs +
+                      actualValues.sunActualPcs
+                    ).toLocaleString()}{" "}
+                    pcs
+                  </strong>
+                </span>
+                <span className="text-slate-600">
+                  Live Eff % (vs {editingActuals.planAt60Pct} @ 60%):{" "}
+                  <strong className="font-mono text-brand-700">
+                    {editingActuals.planAt60Pct > 0
+                      ? Math.round(
+                          ((actualValues.monActualPcs +
+                            actualValues.tueActualPcs +
+                            actualValues.wedActualPcs +
+                            actualValues.thuActualPcs +
+                            actualValues.friActualPcs +
+                            actualValues.satActualPcs +
+                            actualValues.sunActualPcs) /
+                            editingActuals.planAt60Pct) *
+                            100
+                        )
+                      : 0}
+                    %
+                  </strong>
+                </span>
+              </div>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditingActuals(null)}>Cancel</Button>
               <Button type="submit" variant="primary" disabled={actualsMutation.isPending}>Save Weaving Output</Button>

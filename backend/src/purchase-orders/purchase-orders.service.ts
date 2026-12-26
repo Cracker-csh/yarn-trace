@@ -97,6 +97,9 @@ export class PurchaseOrdersService {
     this.cacheService.delPattern(/^dashboard/);
     this.cacheService.delPattern(/^reports/);
     this.cacheService.delPattern(/^inventory/);
+    this.cacheService.delPattern(/^orders/);
+    this.cacheService.delPattern(/^flow/);
+    this.cacheService.delPattern(/^plant-rollup/);
   }
 
   // ---------------------------------------------------------------------------
@@ -360,7 +363,7 @@ export class PurchaseOrdersService {
           summary,
         };
       },
-      30,
+      300,
     );
   }
 
@@ -515,7 +518,7 @@ export class PurchaseOrdersService {
           requirements: computedReqs,
         };
       },
-      30,
+      300,
     );
   }
 

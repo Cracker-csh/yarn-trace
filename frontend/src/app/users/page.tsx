@@ -320,20 +320,20 @@ export default function UsersPage() {
     switch (status) {
       case "ACTIVE":
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
             Active
           </span>
         );
       case "INACTIVE":
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
             Inactive
           </span>
         );
       case "SUSPENDED":
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
             Suspended
           </span>
         );
@@ -354,23 +354,9 @@ export default function UsersPage() {
       case "STOCK_HEAD":
         return <Badge variant="success">{roleName}</Badge>;
       case "PRODUCTION_HEAD":
-        return (
-          <Badge
-            variant="secondary"
-            className="bg-blue-50 text-blue-700 border-blue-200"
-          >
-            {roleName}
-          </Badge>
-        );
+        return <Badge variant="secondary">{roleName}</Badge>;
       case "QUALITY_HEAD":
-        return (
-          <Badge
-            variant="secondary"
-            className="bg-purple-50 text-purple-700 border-purple-200"
-          >
-            {roleName}
-          </Badge>
-        );
+        return <Badge variant="outline">{roleName}</Badge>;
       default:
         return <Badge variant="secondary">{roleName}</Badge>;
     }
@@ -454,85 +440,49 @@ export default function UsersPage() {
       )}
 
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card border-l-4 border-l-brand-600 card-interactive stagger-1 min-w-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <div className="rounded-lg border border-slate-200/90 bg-white px-4 py-3.5 shadow-card min-w-0">
           <div className="flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Total Users
-              </p>
-              <h3 className="font-display text-2xl font-bold text-slate-900 mt-1 break-words">
-                {isLoading ? <Skeleton className="h-7 w-12" /> : totalCount}
-              </h3>
-            </div>
-            <div className="p-2.5 rounded-lg bg-brand-50 text-brand-600 border border-brand-100 shrink-0">
-              <Users2 className="h-5 w-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Total Users</span>
+            <Users2 className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <p className="text-xs text-slate-500 mt-2 font-medium">
-            All registered system users
-          </p>
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isLoading ? <Skeleton className="h-6 w-12" /> : totalCount}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">All registered system users</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card border-l-4 border-l-emerald-600 card-interactive stagger-2 min-w-0">
+        <div className="rounded-lg border border-slate-200/90 bg-white px-4 py-3.5 shadow-card min-w-0">
           <div className="flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Active Users
-              </p>
-              <h3 className="font-display text-2xl font-bold text-slate-900 mt-1 break-words">
-                {isLoading ? <Skeleton className="h-7 w-12" /> : activeCount}
-              </h3>
-            </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Active Users</span>
+            <CheckCircle2 className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <p className="text-xs text-slate-500 mt-2 font-medium">
-            Currently active accounts
-          </p>
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isLoading ? <Skeleton className="h-6 w-12" /> : activeCount}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">Currently active accounts</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card border-l-4 border-l-purple-600 card-interactive stagger-3 min-w-0">
+        <div className="rounded-lg border border-slate-200/90 bg-white px-4 py-3.5 shadow-card min-w-0">
           <div className="flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Administrators
-              </p>
-              <h3 className="font-display text-2xl font-bold text-slate-900 mt-1 break-words">
-                {isLoading ? <Skeleton className="h-7 w-12" /> : adminCount}
-              </h3>
-            </div>
-            <div className="p-2.5 rounded-lg bg-purple-50 text-purple-600 border border-purple-100 shrink-0">
-              <Shield className="h-5 w-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Administrators</span>
+            <Shield className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <p className="text-xs text-slate-500 mt-2 font-medium">
-            Users with admin access
-          </p>
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isLoading ? <Skeleton className="h-6 w-12" /> : adminCount}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">Users with admin access</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card border-l-4 border-l-slate-400 card-interactive stagger-4 min-w-0">
+        <div className="rounded-lg border border-slate-200/90 bg-white px-4 py-3.5 shadow-card min-w-0">
           <div className="flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Inactive / Suspended
-              </p>
-              <h3 className="font-display text-2xl font-bold text-slate-900 mt-1 break-words">
-                {isLoading ? (
-                  <Skeleton className="h-7 w-12" />
-                ) : (
-                  inactiveCount
-                )}
-              </h3>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 shrink-0">
-              <XCircle className="h-5 w-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Inactive / Suspended</span>
+            <XCircle className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <p className="text-xs text-slate-500 mt-2 font-medium">
-            Deactivated accounts
-          </p>
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isLoading ? <Skeleton className="h-6 w-12" /> : inactiveCount}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">Deactivated accounts</p>
         </div>
       </div>
 

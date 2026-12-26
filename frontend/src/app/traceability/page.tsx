@@ -471,26 +471,26 @@ function TraceabilityContent() {
         /* ========================================================================= */
         <div className="space-y-8">
           {/* 1. Lot KPI Header Card */}
-          <Card className="border-brand-200 shadow-sm overflow-hidden">
-            <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-4 sm:p-6 text-white">
+          <Card className="border-slate-200/90 overflow-hidden">
+            <div className="bg-slate-900 p-4 sm:p-5 text-white">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
-                  <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold text-xl shadow-lg ring-4 ring-brand-500/20 shrink-0">
-                    <Boxes className="h-6 w-6 sm:h-7 sm:w-7" />
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="h-11 w-11 rounded-md bg-brand-600 text-white flex items-center justify-center shrink-0">
+                    <Boxes className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                      <h3 className="font-display text-xl sm:text-2xl font-bold font-mono tracking-tight text-white break-all">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-lg sm:text-xl font-semibold font-mono tracking-tight text-white break-all">
                         {traceResult.root.lotNumber}
                       </h3>
                       <Badge
                         variant="outline"
-                        className="bg-brand-500/20 text-brand-300 border-brand-400/40 text-xs font-bold"
+                        className="bg-brand-500/20 text-brand-200 border-brand-400/40"
                       >
                         {traceResult.summary.statusBadge}
                       </Badge>
                       {traceResult.parentLot && (
-                        <Badge variant="outline" className="bg-purple-500/20 text-purple-300 border-purple-400/40 text-[11px]">
+                        <Badge variant="outline" className="bg-slate-800 text-slate-200 border-slate-600">
                           Dyed Child Lot
                         </Badge>
                       )}
@@ -499,14 +499,14 @@ function TraceabilityContent() {
                       <span>
                         Count: <strong className="text-white">{traceResult.root.yarnCount}</strong>
                       </span>
-                      <span>•</span>
+                      <span>·</span>
                       <span>
                         Supplier:{" "}
                         <strong className="text-white">
                           {traceResult.root.supplier?.name || "Spinning Mill"}
                         </strong>
                       </span>
-                      <span>•</span>
+                      <span>·</span>
                       <span>
                         Received:{" "}
                         {new Date(traceResult.root.receivedDate).toLocaleDateString("en-IN", {
@@ -519,34 +519,34 @@ function TraceabilityContent() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 sm:gap-6 text-left sm:text-right w-full sm:w-auto">
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex-1 sm:flex-initial min-w-[120px]">
-                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                <div className="flex flex-wrap items-center gap-3 text-left sm:text-right w-full sm:w-auto tabular-nums">
+                  <div className="p-2.5 rounded-md bg-white/5 border border-white/10 flex-1 sm:flex-initial min-w-[120px]">
+                    <p className="text-[11px] text-slate-400">
                       Initial Inward
                     </p>
-                    <p className="font-display text-base sm:text-lg font-bold font-mono text-white">
+                    <p className="font-display text-base font-semibold font-mono text-white">
                       {traceResult.summary.sourceKg.toFixed(2)} KG
                     </p>
                     <p className="text-[10px] text-slate-400">{traceResult.root.initialBags} bags</p>
                   </div>
-                  <div className="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 flex-1 sm:flex-initial min-w-[120px]">
-                    <p className="text-[10px] font-semibold text-brand-300 uppercase tracking-wider">
+                  <div className="p-2.5 rounded-md bg-brand-600/20 border border-brand-500/30 flex-1 sm:flex-initial min-w-[120px]">
+                    <p className="text-[11px] text-brand-200">
                       Main Warehouse Stock
                     </p>
-                    <p className="font-display text-base sm:text-lg font-bold font-mono text-brand-400">
+                    <p className="font-display text-base font-semibold font-mono text-brand-200">
                       {traceResult.summary.currentMainStockKg.toFixed(2)} KG
                     </p>
-                    <p className="text-[10px] text-brand-300">{traceResult.summary.currentMainStockBags} bags</p>
+                    <p className="text-[10px] text-brand-200/80">{traceResult.summary.currentMainStockBags} bags</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Parent & Child Lot Lineage Banner (if applicable) */}
+            {/* Parent & Child Lot Lineage Banner */}
             {traceResult.parentLot && (
-              <div className="p-3 bg-purple-50 border-t border-b border-purple-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-purple-900 px-4 sm:px-6">
+              <div className="p-3 bg-slate-50 border-t border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-800 px-4 sm:px-5">
                 <div className="flex items-center gap-2">
-                  <GitBranch className="h-4 w-4 text-purple-600 shrink-0" />
+                  <GitBranch className="h-4 w-4 text-brand-700 shrink-0" />
                   <span className="break-words">
                     Transformed from Parent Raw Lot:{" "}
                     <strong className="font-mono">{traceResult.parentLot.lotNumber}</strong> (
@@ -558,7 +558,7 @@ function TraceabilityContent() {
                   size="sm"
                   variant="outline"
                   onClick={() => handleSelectPill(traceResult.parentLot!.lotNumber)}
-                  className="h-7 text-xs bg-white text-purple-700 hover:bg-purple-100 border-purple-300 shrink-0"
+                  className="h-7 text-xs shrink-0"
                 >
                   Trace Parent Lot
                 </Button>
@@ -622,12 +622,12 @@ function TraceabilityContent() {
                   <p className="text-[10px] text-blue-600">Returned to main</p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-white border border-purple-200 shadow-sm min-w-0">
-                  <p className="text-[10px] font-semibold text-purple-700 uppercase">6. Floor Balance</p>
-                  <p className="text-xs sm:text-sm font-bold font-mono text-purple-800 mt-1 break-words">
+                <div className="p-3 rounded-md bg-white border border-slate-200 shadow-card min-w-0">
+                  <p className="text-[11px] font-medium text-slate-600">6. Floor Balance</p>
+                  <p className="text-xs sm:text-sm font-semibold font-mono text-slate-900 mt-1 tabular-nums break-words">
                     {traceResult.summary.currentTeamStockKg.toFixed(2)} KG
                   </p>
-                  <p className="text-[10px] text-purple-600">With floor teams</p>
+                  <p className="text-[10px] text-slate-500">With floor teams</p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white border border-teal-200 shadow-sm min-w-0">
@@ -742,10 +742,10 @@ function TraceabilityContent() {
                     switch (type) {
                       case "PARENT_LOT":
                         return {
-                          bg: "bg-purple-600",
+                          bg: "bg-slate-700",
                           icon: GitBranch,
-                          borderColor: "border-purple-200",
-                          cardBg: "bg-purple-50/20",
+                          borderColor: "border-slate-200",
+                          cardBg: "bg-slate-50/60",
                         };
                       case "OPENING":
                       case "RECEIVED":
@@ -786,10 +786,10 @@ function TraceabilityContent() {
                         };
                       case "SOLD":
                         return {
-                          bg: "bg-purple-600",
+                          bg: "bg-slate-800",
                           icon: DollarSign,
-                          borderColor: "border-purple-200",
-                          cardBg: "bg-purple-50/20",
+                          borderColor: "border-slate-200",
+                          cardBg: "bg-slate-50/50",
                         };
                       case "RETIRED":
                         return {
@@ -807,10 +807,10 @@ function TraceabilityContent() {
                         };
                       case "PRODUCTION_OUTPUT":
                         return {
-                          bg: "bg-indigo-600",
+                          bg: "bg-brand-700",
                           icon: PackageCheck,
-                          borderColor: "border-indigo-200",
-                          cardBg: "bg-indigo-50/20",
+                          borderColor: "border-brand-200",
+                          cardBg: "bg-brand-50/20",
                         };
                       case "DELIVERED":
                         return {
@@ -904,21 +904,21 @@ function TraceabilityContent() {
         /* ========================================================================= */
         <div className="space-y-8">
           {/* 1. Finished Product Header Card */}
-          <Card className="border-indigo-200 shadow-sm overflow-hidden">
-            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-4 sm:p-6 text-white">
+          <Card className="border-slate-200/90 overflow-hidden">
+            <div className="bg-slate-900 p-4 sm:p-5 text-white">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
-                  <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl shadow-lg ring-4 ring-indigo-500/20 shrink-0">
-                    <Layers className="h-6 w-6 sm:h-7 sm:w-7" />
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="h-11 w-11 rounded-md bg-brand-600 text-white flex items-center justify-center shrink-0">
+                    <Layers className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                      <h3 className="font-display text-xl sm:text-2xl font-bold font-mono tracking-tight text-white break-all">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-lg sm:text-xl font-semibold font-mono tracking-tight text-white break-all">
                         {traceResult.root.productCode}
                       </h3>
                       <Badge
                         variant="outline"
-                        className="bg-indigo-500/20 text-indigo-300 border-indigo-400/40 text-xs font-bold"
+                        className="bg-brand-500/20 text-brand-200 border-brand-400/40"
                       >
                         {traceResult.summary.statusBadge}
                       </Badge>
@@ -927,14 +927,14 @@ function TraceabilityContent() {
                       <span>
                         Product: <strong className="text-white">{traceResult.root.name}</strong>
                       </span>
-                      <span>•</span>
+                      <span>·</span>
                       <span>
                         Work Order:{" "}
                         <strong className="text-white">
                           {traceResult.productionOrder?.orderNumber || "—"}
                         </strong>
                       </span>
-                      <span>•</span>
+                      <span>·</span>
                       <span>
                         Customer:{" "}
                         <strong className="text-white">
@@ -945,20 +945,20 @@ function TraceabilityContent() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 sm:gap-6 text-left sm:text-right w-full sm:w-auto">
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex-1 sm:flex-initial min-w-[120px]">
-                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                <div className="flex flex-wrap items-center gap-3 text-left sm:text-right w-full sm:w-auto tabular-nums">
+                  <div className="p-2.5 rounded-md bg-white/5 border border-white/10 flex-1 sm:flex-initial min-w-[120px]">
+                    <p className="text-[11px] text-slate-400">
                       Total Output Quantity
                     </p>
-                    <p className="font-display text-base sm:text-lg font-bold font-mono text-white">
+                    <p className="font-display text-base font-semibold font-mono text-white">
                       {traceResult.summary.totalOutputKg.toFixed(2)} KG
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex-1 sm:flex-initial min-w-[120px]">
-                    <p className="text-[10px] font-semibold text-indigo-300 uppercase tracking-wider">
+                  <div className="p-2.5 rounded-md bg-brand-600/20 border border-brand-500/30 flex-1 sm:flex-initial min-w-[120px]">
+                    <p className="text-[11px] text-brand-200">
                       Batch Yield
                     </p>
-                    <p className="font-display text-base sm:text-lg font-bold font-mono text-indigo-300">
+                    <p className="font-display text-base font-semibold font-mono text-brand-200">
                       {traceResult.summary.yieldPercentage}%
                     </p>
                   </div>
@@ -967,15 +967,15 @@ function TraceabilityContent() {
             </div>
 
             {/* Consumed Raw Yarn Summary Grid */}
-            <CardContent className="p-4 sm:p-6 bg-slate-50/50">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <CardContent className="p-4 sm:p-5 bg-slate-50/50">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <Boxes className="h-4 w-4 text-indigo-600" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  <Boxes className="h-4 w-4 text-brand-700" />
+                  <h4 className="text-xs font-semibold text-slate-900">
                     Raw Yarn Lots Consumed ({traceResult.consumedLots.length} Lots)
                   </h4>
                 </div>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-500 tabular-nums">
                   Total Yarn Consumed:{" "}
                   <strong className="text-slate-900 font-mono">
                     {traceResult.summary.totalConsumedKg.toFixed(2)} KG
@@ -987,27 +987,27 @@ function TraceabilityContent() {
                 {traceResult.consumedLots.map((lot) => (
                   <div
                     key={lot.lotId}
-                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2"
+                    className="p-3 rounded-md bg-white border border-slate-200 shadow-card space-y-1.5"
                   >
                     <div className="flex items-center justify-between">
                       <span
                         onClick={() => handleSelectPill(lot.lotNumber)}
-                        className="font-mono font-bold text-xs text-brand-600 hover:underline cursor-pointer flex items-center gap-1"
+                        className="font-mono font-semibold text-xs text-brand-700 hover:underline cursor-pointer flex items-center gap-1"
                       >
                         {lot.lotNumber}
                         <ExternalLink className="h-3 w-3" />
                       </span>
-                      <Badge variant="outline" className="text-[10px] font-mono">
+                      <Badge variant="outline" className="font-mono">
                         {lot.yarnCount}
                       </Badge>
                     </div>
-                    <div className="text-[11px] text-slate-600 space-y-0.5">
+                    <div className="text-[11px] text-slate-600 space-y-0.5 tabular-nums">
                       <p>
-                        Supplier: <span className="font-semibold text-slate-800">{lot.supplierName}</span>
+                        Supplier: <span className="font-medium text-slate-800">{lot.supplierName}</span>
                       </p>
                       <p>
                         Consumed on WO:{" "}
-                        <span className="font-bold text-emerald-700 font-mono">
+                        <span className="font-semibold text-emerald-700 font-mono">
                           {lot.totalConsumedKg.toFixed(2)} KG
                         </span>{" "}
                         {lot.totalWasteKg > 0 && `(Waste: ${lot.totalWasteKg.toFixed(1)}kg)`}
@@ -1038,13 +1038,13 @@ function TraceabilityContent() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="relative pl-6 sm:pl-8 border-l-2 border-indigo-200 space-y-6 ml-2 sm:ml-4 py-2">
+              <div className="relative pl-6 sm:pl-8 border-l-2 border-slate-200 space-y-4 ml-2 sm:ml-4 py-1">
                 {traceResult.timeline.map((node) => (
-                  <div key={node.id} className="relative group">
-                    <div className="absolute -left-[31px] sm:-left-[39px] top-1.5 h-6 w-6 rounded-full bg-indigo-600 text-white flex items-center justify-center ring-4 ring-white shadow-sm">
-                      <Sparkles className="h-3.5 w-3.5" />
+                  <div key={node.id} className="relative">
+                    <div className="absolute -left-[31px] sm:-left-[39px] top-2 h-5 w-5 rounded-full bg-brand-600 text-white flex items-center justify-center ring-4 ring-white">
+                      <GitBranch className="h-3 w-3" />
                     </div>
-                    <div className="rounded-xl border border-indigo-100 bg-white p-4 shadow-sm">
+                    <div className="rounded-md border border-slate-200 bg-white p-3.5 shadow-card">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-slate-900 font-sans">

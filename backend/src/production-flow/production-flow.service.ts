@@ -103,6 +103,7 @@ export class ProductionFlowService {
     this.cacheService.delPattern(/^flow/);
     this.cacheService.delPattern(/^orders/);
     this.cacheService.delPattern(/^dashboard/);
+    this.cacheService.delPattern(/^plant-rollup/);
   }
 
   /**
@@ -499,29 +500,11 @@ export class ProductionFlowService {
   }
 
   async getProductionFlow(filter: ProductionFlowFilter = {}) {
-    const cacheKey = `flow:list:${JSON.stringify(filter)}`;
-    return this.cacheService.getOrSet(
-      cacheKey,
+    const allComputed = await this.cacheService.getOrSet(
+      'flow:all-base',
       async () => {
-        const where: any = {
-          status: { not: PlantOrderStatus.CANCELLED },
-        };
-
-        if (filter.customerId) {
-          where.customerId = filter.customerId;
-        }
-        if (filter.search?.trim()) {
-          const q = filter.search.trim();
-          where.OR = [
-            { soNumber: { contains: q, mode: 'insensitive' } },
-            { buyerPo: { contains: q, mode: 'insensitive' } },
-            { design: { contains: q, mode: 'insensitive' } },
-            { customer: { name: { contains: q, mode: 'insensitive' } } },
-          ];
-        }
-
         const orders = await this.prisma.salesOrder.findMany({
-          where,
+          where: { status: { not: PlantOrderStatus.CANCELLED } },
           include: {
             customer: { select: { id: true, name: true, code: true } },
             yarnRequirements: {
@@ -570,51 +553,60 @@ export class ProductionFlowService {
           orderBy: [{ dispatchDate: 'asc' }, { createdAt: 'desc' }],
         });
 
-        let computed = orders.map((o) => this.computeOrderFlow(o));
-
-        if (filter.stage && filter.stage !== 'ALL') {
-          const st = filter.stage.toLowerCase();
-          computed = computed.filter((c) =>
-            c.currentStage.toLowerCase().includes(st),
-          );
-        }
-        if (filter.warningsOnly) {
-          computed = computed.filter((c) => c.flowCheck.hasWarning);
-        }
-
-        const summary = {
-          totalOrders: computed.length,
-          flowWarningsCount: computed.filter((c) => c.flowCheck.hasWarning)
-            .length,
-          runningCount: computed.filter(
-            (c) => c.rolledUpStatus === PlantOrderStatus.RUNNING,
-          ).length,
-          readyCount: computed.filter(
-            (c) => c.rolledUpStatus === PlantOrderStatus.READY,
-          ).length,
-          blockedCount: computed.filter(
-            (c) => c.rolledUpStatus === PlantOrderStatus.BLOCKED,
-          ).length,
-          dispatchedCount: computed.filter(
-            (c) => c.rolledUpStatus === PlantOrderStatus.DISPATCHED,
-          ).length,
-        };
-
-        return { rows: computed, summary };
+        return orders.map((o) => this.computeOrderFlow(o));
       },
-      20,
+      300,
     );
+
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+    const computed = allComputed.filter((c) => {
+      if (filter.customerId && c.customerId !== filter.customerId) return false;
+      if (searchQ) {
+        const hay = `${c.soNumber} ${c.buyerPo || ''} ${c.design} ${c.customerName}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      if (filter.stage && filter.stage !== 'ALL') {
+        if (!c.currentStage.toLowerCase().includes(filter.stage.toLowerCase())) {
+          return false;
+        }
+      }
+      if (filter.warningsOnly && !c.flowCheck.hasWarning) return false;
+      return true;
+    });
+
+    const summary = {
+      totalOrders: computed.length,
+      flowWarningsCount: computed.filter((c) => c.flowCheck.hasWarning).length,
+      runningCount: computed.filter(
+        (c) => c.rolledUpStatus === PlantOrderStatus.RUNNING,
+      ).length,
+      readyCount: computed.filter(
+        (c) => c.rolledUpStatus === PlantOrderStatus.READY,
+      ).length,
+      blockedCount: computed.filter(
+        (c) => c.rolledUpStatus === PlantOrderStatus.BLOCKED,
+      ).length,
+      dispatchedCount: computed.filter(
+        (c) => c.rolledUpStatus === PlantOrderStatus.DISPATCHED,
+      ).length,
+    };
+
+    return { rows: computed, summary };
   }
 
   async getOrderFlow(idOrSoNumber: string): Promise<ComputedOrderFlow> {
-    const order = await this.prisma.salesOrder.findFirst({
-      where: {
-        OR: [
-          { id: idOrSoNumber },
-          { soNumber: { equals: idOrSoNumber.trim(), mode: 'insensitive' } },
-        ],
-      },
-      include: {
+    const cacheKey = `flow:one:${idOrSoNumber.trim().toLowerCase()}`;
+    return this.cacheService.getOrSet(
+      cacheKey,
+      async () => {
+        const order = await this.prisma.salesOrder.findFirst({
+          where: {
+            OR: [
+              { id: idOrSoNumber },
+              { soNumber: { equals: idOrSoNumber.trim(), mode: 'insensitive' } },
+            ],
+          },
+          include: {
         customer: { select: { id: true, name: true, code: true } },
         yarnRequirements: {
           select: {
@@ -665,6 +657,9 @@ export class ProductionFlowService {
       throw new NotFoundException(`Sales Order "${idOrSoNumber}" not found`);
     }
 
-    return this.computeOrderFlow(order);
+        return this.computeOrderFlow(order);
+      },
+      300,
+    );
   }
 }

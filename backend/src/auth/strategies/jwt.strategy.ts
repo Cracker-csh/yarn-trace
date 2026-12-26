@@ -89,10 +89,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       permissions: mergedPermissions,
     };
 
-    // Cache user permissions for 30 seconds to speed up concurrent requests
+    // Cache user permissions for 5 minutes to avoid repeated DB round-trips across navigation
     this.userCache.set(cacheKey, {
       data: validatedUser,
-      expiresAt: now + 30_000,
+      expiresAt: now + 300_000,
     });
 
     return validatedUser;

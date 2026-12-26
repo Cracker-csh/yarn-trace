@@ -27,7 +27,7 @@ export class PartiesService {
         },
         orderBy: { name: 'asc' },
       });
-    }, 60);
+    }, 300);
   }
 
   async findById(id: string) {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import TopNav from "./TopNav";
@@ -10,6 +10,7 @@ import { usePermissions } from "../../hooks/usePermissions";
 import AccessDenied from "../common/AccessDenied";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const [hasMounted, setHasMounted] = useState(false);
   const isMobileMenuOpen = useAppSelector((state) => state.ui.isMobileMenuOpen);
   const dispatch = useAppDispatch();
   const pathname = usePathname();
@@ -17,12 +18,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isInitialized } = useAppSelector((state) => state.auth);
   const { isAdmin, hasPermission } = usePermissions();
 
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
   // Strict Mode: Redirect immediately if unauthenticated
   useEffect(() => {
-    if (isInitialized && (!isAuthenticated || !user)) {
+    if (hasMounted && isInitialized && (!isAuthenticated || !user)) {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     }
-  }, [isInitialized, isAuthenticated, user, router, pathname]);
+  }, [hasMounted, isInitialized, isAuthenticated, user, router, pathname]);
 
   // Close mobile drawer on route change
   useEffect(() => {
@@ -41,14 +46,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     };
   }, [isMobileMenuOpen]);
 
-  // Strict Mode: Block rendering completely until verified & authenticated
-  if (!isInitialized || !isAuthenticated || !user) {
+  // Strict Mode: Ensure SSR and initial client hydration produce identical DOM
+  if (!hasMounted || !isInitialized || !isAuthenticated || !user) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          <p className="text-xs font-semibold text-slate-700">Verifying security session...</p>
-          <p className="text-[11px] text-slate-400">Strict mode enabled — sign-in required.</p>
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#f5f6f8]">
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+          <p className="text-xs font-medium text-slate-700">Verifying security session...</p>
         </div>
       </div>
     );
@@ -114,7 +118,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const restriction = getRouteRestriction(pathname);
 
   return (
-    <div className="flex h-screen w-full min-w-0 overflow-hidden bg-slate-50">
+    <div className="flex h-screen w-full min-w-0 overflow-hidden bg-[#f5f6f8]">
       {/* Desktop & Collapsible Sidebar */}
       <div className="hidden lg:flex shrink-0">
         <Sidebar />
@@ -124,11 +128,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity backdrop-enter"
+            className="fixed inset-0 bg-slate-900/50 transition-opacity backdrop-enter"
             onClick={() => dispatch(setMobileMenuOpen(false))}
             aria-label="Close navigation overlay"
           />
-          <div className="relative flex w-72 max-w-[85vw] flex-1 flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-200">
+          <div className="relative flex w-64 max-w-[85vw] flex-1 flex-col bg-white shadow-modal">
             <Sidebar isMobile onMobileClose={() => dispatch(setMobileMenuOpen(false))} />
           </div>
         </div>
@@ -137,8 +141,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <TopNav />
-        <main className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl page-enter min-w-0">
+        <main className="flex-1 min-w-0 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6">
+          <div className="mx-auto max-w-[1440px] page-enter min-w-0">
             {restriction ? (
               <AccessDenied
                 moduleName={restriction.moduleName}

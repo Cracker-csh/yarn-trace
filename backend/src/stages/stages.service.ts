@@ -30,6 +30,7 @@ export class StagesService {
     this.cacheService.delPattern(/^flow/);
     this.cacheService.delPattern(/^orders/);
     this.cacheService.delPattern(/^dispatch/);
+    this.cacheService.delPattern(/^plant-rollup/);
     this.cacheService.delPattern(/^dashboard/);
   }
 
@@ -48,32 +49,37 @@ export class StagesService {
     subStep?: string;
     search?: string;
   }) {
-    const where: any = { stage: filter.stage };
-    if (filter.route && filter.route !== 'ALL') {
-      where.route = filter.route.toUpperCase();
-    }
-    if (filter.subStep && filter.subStep !== 'ALL') {
-      where.subStep = filter.subStep.toUpperCase();
-    }
-    if (filter.search?.trim()) {
-      const q = filter.search.trim();
-      where.OR = [
-        { soNumber: { contains: q, mode: 'insensitive' } },
-        { lotShade: { contains: q, mode: 'insensitive' } },
-      ];
-    }
-
-    const rows = await this.prisma.stageRow.findMany({
-      where,
-      include: {
-        salesOrder: {
+    const allStageRows = await this.cacheService.getOrSet(
+      `stages:stage:${filter.stage}`,
+      async () => {
+        return this.prisma.stageRow.findMany({
+          where: { stage: filter.stage },
           include: {
-            customer: { select: { name: true, code: true } },
+            salesOrder: {
+              include: {
+                customer: { select: { name: true, code: true } },
+              },
+            },
+            recordedBy: { select: { firstName: true, lastName: true } },
           },
-        },
-        recordedBy: { select: { firstName: true, lastName: true } },
+          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        });
       },
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      300,
+    );
+
+    const routeTarget = filter.route && filter.route !== 'ALL' ? filter.route.toUpperCase() : '';
+    const subStepTarget = filter.subStep && filter.subStep !== 'ALL' ? filter.subStep.toUpperCase() : '';
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+
+    const rows = allStageRows.filter((r) => {
+      if (routeTarget && r.route !== routeTarget) return false;
+      if (subStepTarget && r.subStep !== subStepTarget) return false;
+      if (searchQ) {
+        const hay = `${r.soNumber} ${r.lotShade || ''}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
     });
 
     const todayStr = new Date().toISOString().split('T')[0];

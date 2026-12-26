@@ -49,7 +49,7 @@ export class UsersService {
           orderBy: { createdAt: 'desc' },
         });
       },
-      30,
+      300,
     );
   }
 

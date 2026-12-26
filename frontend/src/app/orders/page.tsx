@@ -95,14 +95,16 @@ export default function OrdersPage() {
   const { data: parties = [] } = useQuery<Party[]>({
     queryKey: ["parties"],
     queryFn: async () => (await apiClient.get("/parties")).data.data,
-    staleTime: 60_000,
+    enabled: isCreateOpen,
+    staleTime: 300_000,
   });
 
   const { data: presets = [] } = useQuery<RoutingPreset[]>({
     queryKey: ["orders", "presets"],
     queryFn: async () =>
       (await apiClient.get("/orders/routing-presets")).data.data,
-    staleTime: 300_000,
+    enabled: isCreateOpen,
+    staleTime: 600_000,
   });
 
   const {
@@ -121,7 +123,7 @@ export default function OrdersPage() {
       const res = await apiClient.get("/orders", { params });
       return { orders: res.data.data, summary: res.data.summary };
     },
-    staleTime: 20_000,
+    staleTime: 180_000,
   });
 
   const createMutation = useMutation({
@@ -224,23 +226,23 @@ export default function OrdersPage() {
       </div>
 
       {/* Filters */}
-      <Card className="mb-5 border-slate-200/80">
-        <CardContent className="p-4 flex flex-wrap items-center gap-3">
+      <Card className="mb-4 border-slate-200/90">
+        <CardContent className="p-3 flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search SO No, Buyer PO, customer, or design..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/15 focus:border-brand-600"
             />
           </div>
 
           <select
             value={weaveFilter}
             onChange={(e) => setWeaveFilter(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 font-medium"
+            className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-700 font-medium"
           >
             <option value="ALL">All Weaves</option>
             <option value="DOBBY">Dobby</option>
@@ -250,7 +252,7 @@ export default function OrdersPage() {
           <select
             value={dyeFilter}
             onChange={(e) => setDyeFilter(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 font-medium"
+            className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-700 font-medium"
           >
             <option value="ALL">All Dyeing</option>
             <option value="FABRIC">Fabric</option>
@@ -260,7 +262,7 @@ export default function OrdersPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 font-medium"
+            className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-700 font-medium"
           >
             <option value="ALL">All Statuses</option>
             <option value="LIVE">Live</option>
@@ -274,37 +276,39 @@ export default function OrdersPage() {
       </Card>
 
       {/* Order Table */}
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
+          <div className="p-4 space-y-2.5">
             {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-lg" />
+              <Skeleton key={i} className="h-10 w-full" />
             ))}
           </div>
         ) : orders.length === 0 ? (
-          <EmptyState
-            icon={ClipboardList}
-            title="No Sales Orders Found"
-            description="Create your first Order Master record to begin tracking yarn requirements and the 8-stage plant flow."
-            actionLabel={canManageOrders ? "New Order" : undefined}
-            onAction={canManageOrders ? () => setIsCreateOpen(true) : undefined}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={ClipboardList}
+              title="No Sales Orders Found"
+              description="Create your first Order Master record to begin tracking yarn requirements and the 8-stage plant flow."
+              actionLabel={canManageOrders ? "New Order" : undefined}
+              onAction={canManageOrders ? () => setIsCreateOpen(true) : undefined}
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">SO</th>
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Design &amp; Buyer PO</th>
-                  <th className="py-3 px-4">Weave</th>
-                  <th className="py-3 px-4">Dye</th>
-                  <th className="py-3 px-4">Finish</th>
-                  <th className="py-3 px-4 text-right">Order Pcs</th>
-                  <th className="py-3 px-4">Dispatch Date</th>
-                  <th className="py-3 px-4">Stage</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-3 text-right"></th>
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">SO No</th>
+                  <th className="py-2.5 px-3">Customer</th>
+                  <th className="py-2.5 px-3">Design &amp; Buyer PO</th>
+                  <th className="py-2.5 px-3">Weave</th>
+                  <th className="py-2.5 px-3">Dye</th>
+                  <th className="py-2.5 px-3">Finish</th>
+                  <th className="py-2.5 px-3 text-right">Order Pcs</th>
+                  <th className="py-2.5 px-3">Dispatch Date</th>
+                  <th className="py-2.5 px-3">Stage</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3 text-right"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -317,7 +321,7 @@ export default function OrdersPage() {
                       onClick={() => router.push(`/orders/${order.id}`)}
                       className="hover:bg-slate-50/90 cursor-pointer transition-colors"
                     >
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                      <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-900">
                         {order.soNumber}
                         {order.flowCheck.hasWarning && (
                           <AlertTriangle
@@ -326,64 +330,54 @@ export default function OrdersPage() {
                           />
                         )}
                       </td>
-                      <td className="py-3 px-4 font-medium text-slate-800">
+                      <td className="py-2.5 px-3 font-medium text-slate-800">
                         {order.customer.name}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3">
                         <div className="font-medium text-slate-800 truncate max-w-[200px]">
                           {order.design}
                         </div>
                         {order.buyerPo && (
-                          <div className="text-[11px] font-mono text-slate-400">
+                          <div className="text-[11px] font-mono text-slate-500">
                             {order.buyerPo}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3">
                         <Badge
-                          variant="outline"
-                          className={
-                            order.weave === "JACQUARD"
-                              ? "bg-indigo-50 text-indigo-700 border-indigo-200 text-[11px]"
-                              : "bg-blue-50 text-blue-700 border-blue-200 text-[11px]"
-                          }
+                          variant={order.weave === "JACQUARD" ? "default" : "secondary"}
                         >
-                          {order.weave === "JACQUARD" ? "Jacq" : "Dobby"}
+                          {order.weave === "JACQUARD" ? "Jacquard" : "Dobby"}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3">
                         <Badge
-                          variant="outline"
-                          className={
-                            order.dyeing === "YARN"
-                              ? "bg-amber-50 text-amber-700 border-amber-200 text-[11px]"
-                              : "bg-cyan-50 text-cyan-700 border-cyan-200 text-[11px]"
-                          }
+                          variant={order.dyeing === "YARN" ? "warning" : "brand"}
                         >
                           {order.dyeing === "YARN" ? "Yarn" : "Fabric"}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4 text-slate-600">
+                      <td className="py-2.5 px-3 text-slate-600">
                         {order.finish === "VELOUR" ? "Velour (+Shear)" : "Non-velour"}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono font-semibold tabular-nums text-slate-900">
+                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-slate-900">
                         {order.orderPcs.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 tabular-nums">
+                      <td className="py-2.5 px-3 text-slate-600 tabular-nums">
                         {new Date(order.dispatchDate).toLocaleDateString()}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 font-medium">
+                      <td className="py-2.5 px-3 text-slate-700 font-medium">
                         {order.currentStage}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3">
                         <Badge
                           variant="outline"
-                          className={`${statusCfg.className} text-[11px] font-semibold`}
+                          className={`${statusCfg.className} font-medium`}
                         >
                           {statusCfg.label}
                         </Badge>
                       </td>
-                      <td className="py-3 px-3 text-right text-slate-400">
+                      <td className="py-2.5 px-3 text-right text-slate-400">
                         <ChevronRight className="h-4 w-4 inline" />
                       </td>
                     </tr>

@@ -241,27 +241,25 @@ export default function CreateOrderModal({
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="relative w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-2xl my-8 max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
+      <div className="relative w-full max-w-3xl rounded-lg border border-slate-200 bg-white shadow-modal my-6 max-h-[90vh] flex flex-col modal-enter">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="shrink-0 flex items-center justify-between border-b border-slate-200/80 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600 border border-brand-200">
-              <ClipboardList className="h-4 w-4" />
-            </div>
+            <ClipboardList className="h-4 w-4 text-slate-600 shrink-0" />
             <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {isEditing ? `Edit Order SO ${initialData?.soNumber}` : "New Sales Order (Order Master)"}
+              <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900">
+                {isEditing ? `Edit Order SO ${initialData?.soNumber}` : "New Sales Order"}
               </h2>
               <p className="text-xs text-slate-500">
-                Enter once — routing attributes automatically configure all 8 plant stages.
+                Enter order specifications once — routing rules configure all 8 plant stages automatically.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -351,9 +349,9 @@ export default function CreateOrderModal({
           </div>
 
           {/* Routing Configuration */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              <span className="text-xs font-semibold text-slate-700">
                 Production Routing Configuration
               </span>
               <span className="text-[11px] font-medium text-slate-500">

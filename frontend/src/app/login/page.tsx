@@ -83,38 +83,38 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#f5f6f8] p-4">
+      <div className="w-full max-w-sm">
         {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-8">
-          <div className="relative mb-3 flex items-center justify-center p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-md">
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="mb-3 flex items-center justify-center px-4 py-2.5 rounded-lg bg-white border border-slate-200 shadow-card">
             <Image
               src="/logo.png"
               alt="YarnTrace Enterprise Logo"
-              width={220}
-              height={190}
-              className="h-20 w-auto object-contain"
+              width={200}
+              height={160}
+              className="h-16 w-auto object-contain"
               priority
             />
           </div>
-          <p className="mt-1 text-xs font-medium text-slate-500 max-w-xs">
-            Enterprise Yarn Inventory & Production Traceability Platform
+          <p className="text-xs text-slate-500">
+            Textile Plant Operations &amp; Yarn Inventory ERP
           </p>
         </div>
 
         {/* Login Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 md:p-8 shadow-card">
-          <div className="mb-6">
-            <h2 className="font-display text-lg font-bold text-slate-900">
-              Sign In
-            </h2>
+        <div className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6 shadow-card">
+          <div className="mb-5">
+            <h1 className="font-display text-lg font-semibold text-slate-900">
+              Sign in to YarnTrace
+            </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Enter your corporate credentials to access the workspace
+              Enter your plant credentials to continue
             </p>
           </div>
 
           {serverError && (
-            <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            <div className="mb-4 flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
               <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
               <span>{serverError}</span>
             </div>
@@ -130,14 +130,14 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="admin@yarntrace.com"
+                  placeholder="name@company.com"
                   className="pl-9"
                   error={!!errors.email}
                   {...register("email")}
                 />
               </div>
               {errors.email && (
-                <p className="mt-1 text-[11px] text-red-500">
+                <p className="mt-1 text-[11px] text-red-600">
                   {errors.email.message}
                 </p>
               )}
@@ -148,19 +148,16 @@ export default function LoginPage() {
                 <Label htmlFor="password" required>
                   Password
                 </Label>
-                <a
-                  href="#"
-                  className="text-[11px] font-medium text-brand-600 hover:text-brand-700"
-                >
-                  Forgot password?
-                </a>
+                <span className="text-[11px] text-slate-400">
+                  Contact Admin to reset
+                </span>
               </div>
               <div className="relative mt-1.5">
                 <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
+                  placeholder="Enter password"
                   className="pl-9 pr-10"
                   error={!!errors.password}
                   {...register("password")}
@@ -170,7 +167,7 @@ export default function LoginPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   title={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-brand-600 transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-brand-700 transition-colors"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -180,7 +177,7 @@ export default function LoginPage() {
                 </button>
               </div>
               {errors.password && (
-                <p className="mt-1 text-[11px] text-red-500">
+                <p className="mt-1 text-[11px] text-red-600">
                   {errors.password.message}
                 </p>
               )}
@@ -192,22 +189,14 @@ export default function LoginPage() {
               className="w-full mt-2 gap-2"
               isLoading={isLoading}
             >
-              <span>Sign In to Dashboard</span>
+              <span>Sign In</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
-
-          {/* Quick Demo Credentials Info */}
-          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-            <p className="text-[11px] text-slate-400">
-              Enterprise dual-token authentication secured via NestJS & JWT
-            </p>
-          </div>
         </div>
 
-        {/* Footer info */}
-        <p className="mt-8 text-center text-[11px] text-slate-400">
-          YarnTrace System • Initial Foundation Setup
+        <p className="mt-6 text-center text-[11px] text-slate-400">
+          Vallabh Textiles · Role-Based Access Controlled
         </p>
       </div>
     </div>

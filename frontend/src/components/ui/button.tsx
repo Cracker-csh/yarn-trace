@@ -22,26 +22,26 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      "inline-flex items-center justify-center font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none rounded-lg btn-interactive";
+      "inline-flex items-center justify-center font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none rounded-md btn-interactive";
 
     const variants = {
       primary:
-        "bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 focus:ring-brand-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]",
+        "bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 focus-visible:ring-brand-600 border border-slate-900",
       secondary:
-        "bg-slate-100 text-slate-900 hover:bg-slate-200 active:bg-slate-300 focus:ring-slate-400 border border-slate-200",
+        "bg-slate-100 text-slate-900 hover:bg-slate-200 active:bg-slate-300 focus-visible:ring-slate-400 border border-slate-200",
       outline:
-        "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 focus:ring-brand-500",
+        "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 focus-visible:ring-brand-600",
       ghost:
-        "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:ring-slate-400",
+        "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-400",
       destructive:
-        "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 shadow-sm",
+        "bg-[#b83232] text-white hover:bg-[#9e2828] focus-visible:ring-red-500 border border-[#b83232]",
     };
 
     const sizes = {
       sm: "h-8 px-3 text-xs gap-1.5",
-      md: "h-9 px-4 text-sm gap-2",
-      lg: "h-11 px-6 text-base gap-2.5",
-      icon: "h-9 w-9 p-0",
+      md: "h-9 px-3.5 text-xs sm:text-sm gap-2",
+      lg: "h-10 px-5 text-sm gap-2",
+      icon: "h-8 w-8 p-0",
     };
 
     return (

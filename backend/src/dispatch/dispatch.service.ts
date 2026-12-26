@@ -25,6 +25,7 @@ export class DispatchService {
     this.cacheService.delPattern(/^dispatch/);
     this.cacheService.delPattern(/^flow/);
     this.cacheService.delPattern(/^orders/);
+    this.cacheService.delPattern(/^plant-rollup/);
     this.cacheService.delPattern(/^dashboard/);
   }
 
@@ -35,127 +36,133 @@ export class DispatchService {
   }
 
   async getDispatchPlan(filter: { search?: string } = {}) {
-    const where: any = { status: { not: PlantOrderStatus.CANCELLED } };
-    if (filter.search?.trim()) {
-      const q = filter.search.trim();
-      where.OR = [
-        { soNumber: { contains: q, mode: 'insensitive' } },
-        { buyerPo: { contains: q, mode: 'insensitive' } },
-        { customer: { name: { contains: q, mode: 'insensitive' } } },
-      ];
-    }
+    const baseData = await this.cacheService.getOrSet(
+      'dispatch:plan-base',
+      async () => {
+        const [orders, recentDispatches] = await Promise.all([
+          this.prisma.salesOrder.findMany({
+            where: { status: { not: PlantOrderStatus.CANCELLED } },
+            include: {
+              customer: { select: { id: true, name: true, code: true } },
+              yarnRequirements: {
+                select: { requiredKg: true, issuedKg: true, isActive: true, isArchived: true },
+              },
+              transactions: {
+                where: { type: TransactionType.ISSUED },
+                select: { type: true, kilos: true },
+              },
+              beams: { select: { beamType: true, piecesEquivalent: true } },
+              loomAllocations: {
+                select: {
+                  monActualPcs: true,
+                  tueActualPcs: true,
+                  wedActualPcs: true,
+                  thuActualPcs: true,
+                  friActualPcs: true,
+                  satActualPcs: true,
+                  sunActualPcs: true,
+                },
+              },
+              stageRows: {
+                select: { stage: true, subStep: true, inPcs: true, outPcs: true, rejectsPcs: true, wipPcs: true },
+              },
+              trimItems: { orderBy: { createdAt: 'asc' } },
+              dispatches: { orderBy: { dispatchDate: 'desc' } },
+            },
+            orderBy: [{ dispatchDate: 'asc' }],
+          }),
+          this.prisma.dispatchRecord.findMany({
+            include: {
+              salesOrder: { include: { customer: { select: { name: true } } } },
+              recordedBy: { select: { firstName: true, lastName: true } },
+            },
+            orderBy: { dispatchDate: 'desc' },
+            take: 30,
+          }),
+        ]);
 
-    const orders = await this.prisma.salesOrder.findMany({
-      where,
-      include: {
-        customer: { select: { id: true, name: true, code: true } },
-        yarnRequirements: {
-          select: { requiredKg: true, issuedKg: true, isActive: true, isArchived: true },
-        },
-        transactions: {
-          where: { type: TransactionType.ISSUED },
-          select: { type: true, kilos: true },
-        },
-        beams: { select: { beamType: true, piecesEquivalent: true } },
-        loomAllocations: {
-          select: {
-            monActualPcs: true,
-            tueActualPcs: true,
-            wedActualPcs: true,
-            thuActualPcs: true,
-            friActualPcs: true,
-            satActualPcs: true,
-            sunActualPcs: true,
-          },
-        },
-        stageRows: {
-          select: { stage: true, subStep: true, inPcs: true, outPcs: true, rejectsPcs: true, wipPcs: true },
-        },
-        trimItems: { orderBy: { createdAt: 'asc' } },
-        dispatches: { orderBy: { dispatchDate: 'desc' } },
+        const plan = orders.map((order) => {
+          const flow = this.productionFlowService.computeOrderFlow(order);
+          const packedPcs = flow.metrics.cspPackedPcs;
+          const dispatchedPcs = flow.metrics.dispatchedPcs;
+          const eligibleToDispatchPcs = Math.max(0, packedPcs - dispatchedPcs);
+
+          const trims = order.trimItems || [];
+          const hasPendingTrim = trims.some((t) => t.status === TrimStatus.PENDING);
+          const hasOrderedTrim = trims.some((t) => t.status === TrimStatus.ORDERED);
+          const trimsDisplay =
+            trims.length === 0
+              ? 'In-house'
+              : hasPendingTrim
+                ? 'Pending'
+                : hasOrderedTrim
+                  ? 'Ordered'
+                  : 'In-house';
+
+          const allTrimsInHouse = !hasPendingTrim && !hasOrderedTrim;
+
+          let blocker: string | null = null;
+          if (!order.buyerClarityOk) {
+            blocker = 'Buyer Clarification Pending';
+          } else if (hasPendingTrim) {
+            blocker = 'Trims Pending';
+          } else if (hasOrderedTrim) {
+            blocker = 'Trims Ordered';
+          } else if (packedPcs < order.orderPcs && eligibleToDispatchPcs === 0) {
+            blocker = 'Packing Pending';
+          }
+
+          const isReadyToDispatch =
+            eligibleToDispatchPcs > 0 && allTrimsInHouse && order.buyerClarityOk;
+
+          let statusLabel: 'Dispatched' | 'Ready' | 'Progress' | 'Blocked' = 'Progress';
+          if (dispatchedPcs >= order.orderPcs && order.orderPcs > 0) {
+            statusLabel = 'Dispatched';
+          } else if (!order.buyerClarityOk || hasPendingTrim) {
+            statusLabel = 'Blocked';
+          } else if (
+            isReadyToDispatch &&
+            packedPcs >= order.orderPcs &&
+            allTrimsInHouse &&
+            order.buyerClarityOk
+          ) {
+            statusLabel = 'Ready';
+          } else if (hasOrderedTrim) {
+            statusLabel = 'Progress';
+          }
+
+          return {
+            salesOrderId: order.id,
+            soNumber: order.soNumber,
+            buyerPo: order.buyerPo,
+            customerName: order.customer.name,
+            dispatchDate: order.dispatchDate,
+            orderPcs: order.orderPcs,
+            packedPcs,
+            dispatchedPcs,
+            eligibleToDispatchPcs,
+            trimsDisplay,
+            trimsCount: trims.length,
+            buyerClarityOk: order.buyerClarityOk,
+            isReadyToDispatch,
+            statusLabel,
+            blocker,
+            dispatches: order.dispatches,
+          };
+        });
+
+        return { plan, recentDispatches };
       },
-      orderBy: [{ dispatchDate: 'asc' }],
-    });
+      300,
+    );
 
-    const plan = orders.map((order) => {
-      const flow = this.productionFlowService.computeOrderFlow(order);
-      const packedPcs = flow.metrics.cspPackedPcs;
-      const dispatchedPcs = flow.metrics.dispatchedPcs;
-      const eligibleToDispatchPcs = Math.max(0, packedPcs - dispatchedPcs);
-
-      const trims = order.trimItems || [];
-      const hasPendingTrim = trims.some((t) => t.status === TrimStatus.PENDING);
-      const hasOrderedTrim = trims.some((t) => t.status === TrimStatus.ORDERED);
-      const trimsDisplay =
-        trims.length === 0
-          ? 'In-house'
-          : hasPendingTrim
-            ? 'Pending'
-            : hasOrderedTrim
-              ? 'Ordered'
-              : 'In-house';
-
-      const allTrimsInHouse = !hasPendingTrim && !hasOrderedTrim;
-
-      // Exact readiness rule from Slide 10 & prompt Module 7
-      let blocker: string | null = null;
-      if (!order.buyerClarityOk) {
-        blocker = 'Buyer Clarification Pending';
-      } else if (hasPendingTrim) {
-        blocker = 'Trims Pending';
-      } else if (hasOrderedTrim) {
-        blocker = 'Trims Ordered';
-      } else if (packedPcs < order.orderPcs && eligibleToDispatchPcs === 0) {
-        blocker = 'Packing Pending';
-      }
-
-      const isReadyToDispatch =
-        eligibleToDispatchPcs > 0 && allTrimsInHouse && order.buyerClarityOk;
-
-      let statusLabel: 'Dispatched' | 'Ready' | 'Progress' | 'Blocked' = 'Progress';
-      if (dispatchedPcs >= order.orderPcs && order.orderPcs > 0) {
-        statusLabel = 'Dispatched';
-      } else if (!order.buyerClarityOk || hasPendingTrim) {
-        statusLabel = 'Blocked';
-      } else if (
-        isReadyToDispatch &&
-        packedPcs >= order.orderPcs &&
-        allTrimsInHouse &&
-        order.buyerClarityOk
-      ) {
-        statusLabel = 'Ready';
-      } else if (hasOrderedTrim) {
-        statusLabel = 'Progress';
-      }
-
-      return {
-        salesOrderId: order.id,
-        soNumber: order.soNumber,
-        buyerPo: order.buyerPo,
-        customerName: order.customer.name,
-        dispatchDate: order.dispatchDate,
-        orderPcs: order.orderPcs,
-        packedPcs,
-        dispatchedPcs,
-        eligibleToDispatchPcs,
-        trimsDisplay,
-        trimsCount: trims.length,
-        buyerClarityOk: order.buyerClarityOk,
-        isReadyToDispatch,
-        statusLabel,
-        blocker,
-        dispatches: order.dispatches,
-      };
-    });
-
-    const recentDispatches = await this.prisma.dispatchRecord.findMany({
-      include: {
-        salesOrder: { include: { customer: { select: { name: true } } } },
-        recordedBy: { select: { firstName: true, lastName: true } },
-      },
-      orderBy: { dispatchDate: 'desc' },
-      take: 30,
-    });
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+    const plan = searchQ
+      ? baseData.plan.filter((p) => {
+          const hay = `${p.soNumber} ${p.buyerPo || ''} ${p.customerName}`.toLowerCase();
+          return hay.includes(searchQ);
+        })
+      : baseData.plan;
 
     const summary = {
       readyCount: plan.filter((p) => p.statusLabel === 'Ready').length,
@@ -164,7 +171,7 @@ export class DispatchService {
       dispatchedCount: plan.filter((p) => p.statusLabel === 'Dispatched').length,
     };
 
-    return { plan, recentDispatches, summary };
+    return { plan, recentDispatches: baseData.recentDispatches, summary };
   }
 
   async createDispatch(dto: CreateDispatchDto, userId?: string) {
@@ -281,26 +288,31 @@ export class DispatchService {
   }
 
   async listTrims(filter: { status?: string; search?: string } = {}) {
-    const where: any = {};
-    if (filter.status && filter.status !== 'ALL') {
-      where.status = filter.status;
-    }
-    if (filter.search?.trim()) {
-      const q = filter.search.trim();
-      where.OR = [
-        { soNumber: { contains: q, mode: 'insensitive' } },
-        { trimItem: { contains: q, mode: 'insensitive' } },
-      ];
-    }
-
-    const trims = await this.prisma.trimItem.findMany({
-      where,
-      include: {
-        salesOrder: {
-          include: { customer: { select: { name: true, code: true } } },
-        },
+    const allTrims = await this.cacheService.getOrSet(
+      'dispatch:trims-base',
+      async () => {
+        return this.prisma.trimItem.findMany({
+          include: {
+            salesOrder: {
+              include: { customer: { select: { name: true, code: true } } },
+            },
+          },
+          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        });
       },
-      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      300,
+    );
+
+    const statusTarget = filter.status && filter.status !== 'ALL' ? filter.status : '';
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+
+    const trims = allTrims.filter((t) => {
+      if (statusTarget && t.status !== statusTarget) return false;
+      if (searchQ) {
+        const hay = `${t.soNumber} ${t.trimItem}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
     });
 
     const summary = {
