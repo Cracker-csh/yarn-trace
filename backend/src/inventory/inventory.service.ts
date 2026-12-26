@@ -30,6 +30,9 @@ export class InventoryService {
     this.cacheService.delPattern(/^reports/);
     this.cacheService.delPattern(/^orders/);
     this.cacheService.delPattern(/^flow/);
+    this.cacheService.delPattern(/^preparatory/);
+    this.cacheService.delPattern(/^loom-plan/);
+    this.cacheService.delPattern(/^plant-rollup/);
   }
 
   private async executeInventoryMutation<T>(
@@ -1208,60 +1211,78 @@ export class InventoryService {
   // ---------------------------------------------------------------------------
   // 8. GET STOCK SUMMARY (KPI METRICS) - HIGH-PERFORMANCE POSTGRESQL AGGREGATION
   // ---------------------------------------------------------------------------
+  private async runWithPoolRetry<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      const isTransientPoolError =
+        error?.code === 'P1001' ||
+        error?.code === 'P1017' ||
+        message.includes("Can't reach database server") ||
+        message.includes('Server has closed the connection');
+
+      if (!isTransientPoolError) {
+        throw error;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return operation();
+    }
+  }
+
   async getStockSummary() {
     return this.cacheService.getOrSet(
       'inventory:stock-summary',
-      async () => {
-        const [lotAgg, activeLotsCount, totalParties, totalTransactions, recentTransactions] =
-          await Promise.all([
-            // Database-level sum of current lot balances
-            this.prisma.lot.aggregate({
-              _sum: {
-                currentWeightKg: true,
-                currentBags: true,
-              },
-            }),
-            // Count of lots with positive balance
-            this.prisma.lot.count({
-              where: { currentWeightKg: { gt: 0 } },
-            }),
-            // Active parties count
-            this.prisma.party.count({
-              where: { isActive: true },
-            }),
-            // Total transactions count
-            this.prisma.transaction.count(),
-            // 5 most recent transactions with selective fields
-            this.prisma.transaction.findMany({
-              take: 5,
-              orderBy: { transactionDate: 'desc' },
-              select: {
-                id: true,
-                transactionNumber: true,
-                transactionDate: true,
-                type: true,
-                yarnCount: true,
-                bags: true,
-                kilos: true,
-                lot: { select: { lotNumber: true } },
-                party: { select: { name: true } },
-              },
-            }),
-          ]);
+      async () =>
+        this.runWithPoolRetry(async () => {
+          // Execute sequentially to avoid bursting multiple cold connections against Supabase pooler
+          const lotAgg = await this.prisma.lot.aggregate({
+            _sum: {
+              currentWeightKg: true,
+              currentBags: true,
+            },
+          });
 
-        const totalWeightKg = Number(Number(lotAgg._sum.currentWeightKg || 0).toFixed(4));
-        const totalBags = lotAgg._sum.currentBags || 0;
+          const activeLotsCount = await this.prisma.lot.count({
+            where: { currentWeightKg: { gt: 0 } },
+          });
 
-        return {
-          totalWeightKg,
-          totalBags,
-          activeLotsCount,
-          totalParties,
-          totalTransactions,
-          recentTransactions,
-        };
-      },
-      30,
+          const totalParties = await this.prisma.party.count({
+            where: { isActive: true },
+          });
+
+          const totalTransactions = await this.prisma.transaction.count();
+
+          const recentTransactions = await this.prisma.transaction.findMany({
+            take: 5,
+            orderBy: { transactionDate: 'desc' },
+            select: {
+              id: true,
+              transactionNumber: true,
+              transactionDate: true,
+              type: true,
+              yarnCount: true,
+              bags: true,
+              kilos: true,
+              lot: { select: { lotNumber: true } },
+              party: { select: { name: true } },
+            },
+          });
+
+          const totalWeightKg = Number(Number(lotAgg._sum.currentWeightKg || 0).toFixed(4));
+          const totalBags = lotAgg._sum.currentBags || 0;
+
+          return {
+            totalWeightKg,
+            totalBags,
+            activeLotsCount,
+            totalParties,
+            totalTransactions,
+            recentTransactions,
+          };
+        }),
+      300,
     );
   }
 
@@ -1368,7 +1389,7 @@ export class InventoryService {
           };
         });
       },
-      20,
+      300,
     );
   }
 
@@ -1508,7 +1529,7 @@ export class InventoryService {
           },
         };
       },
-      20,
+      300,
     );
   }
 
@@ -1652,7 +1673,7 @@ export class InventoryService {
           };
         });
       },
-      30,
+      300,
     );
   }
 }

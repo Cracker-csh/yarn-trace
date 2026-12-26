@@ -36,7 +36,7 @@ export default function DprReportPage() {
   const { data: parties = [] } = useQuery<Party[]>({
     queryKey: ["parties"],
     queryFn: async () => (await apiClient.get("/parties")).data.data,
-    staleTime: 60_000,
+    staleTime: 300_000,
   });
 
   const { data, isLoading, isFetching, refetch } = useQuery<{
@@ -57,7 +57,7 @@ export default function DprReportPage() {
       if (customerId !== "ALL") params.customerId = customerId;
       return (await apiClient.get("/plant-rollup/dpr", { params })).data.data;
     },
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const handleExportExcel = async () => {

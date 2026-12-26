@@ -82,7 +82,7 @@ export default function DispatchPage() {
       if (search.trim()) params.search = search.trim();
       return (await apiClient.get("/dispatch", { params })).data.data;
     },
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const dispatchMutation = useMutation({

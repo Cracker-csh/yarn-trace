@@ -104,7 +104,7 @@ export default function DashboardPage() {
       const res = await apiClient.get("/dashboard/overview");
       return res.data.data;
     },
-    staleTime: 60_000,
+    staleTime: 180_000,
     refetchOnWindowFocus: false,
   });
 
@@ -147,7 +147,7 @@ export default function DashboardPage() {
       const res = await apiClient.get("/plant-rollup/delays");
       return res.data.data;
     },
-    staleTime: 60_000,
+    staleTime: 180_000,
     refetchOnWindowFocus: false,
   });
 
@@ -190,6 +190,10 @@ export default function DashboardPage() {
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["inventory"] });
+    queryClient.invalidateQueries({ queryKey: ["orders"] });
+    queryClient.invalidateQueries({ queryKey: ["production-flow"] });
+    queryClient.invalidateQueries({ queryKey: ["plant-rollup"] });
+    queryClient.invalidateQueries({ queryKey: ["procurement"] });
   };
 
   const addOpeningMutation = useMutation({

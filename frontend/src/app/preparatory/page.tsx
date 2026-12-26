@@ -83,11 +83,12 @@ export default function PreparatoryPage() {
   };
 
   const { data: ordersRes } = useQuery<{ orders: SalesOrderSummaryItem[] }>({
-    queryKey: ["orders", "for-select"],
+    queryKey: ["orders", "dropdown"],
     queryFn: async () => ({
       orders: (await apiClient.get("/orders")).data.data,
     }),
-    staleTime: 30_000,
+    enabled: isLogModalOpen,
+    staleTime: 180_000,
   });
 
   const { data, isLoading, isFetching, refetch } = useQuery<{
@@ -107,7 +108,7 @@ export default function PreparatoryPage() {
       if (statusFilter !== "ALL") params.status = statusFilter;
       return (await apiClient.get("/preparatory", { params })).data.data;
     },
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const createMutation = useMutation({

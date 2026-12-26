@@ -95,9 +95,10 @@ export default function StageWipLedger({
   };
 
   const { data: ordersRes } = useQuery<{ orders: SalesOrderSummaryItem[] }>({
-    queryKey: ["orders", "stage-select", stage],
+    queryKey: ["orders", "dropdown"],
     queryFn: async () => ({ orders: (await apiClient.get("/orders")).data.data }),
-    staleTime: 30_000,
+    enabled: isModalOpen,
+    staleTime: 180_000,
   });
 
   const { data, isLoading, isFetching, refetch } = useQuery<{
@@ -119,7 +120,7 @@ export default function StageWipLedger({
       if (search.trim()) params.search = search.trim();
       return (await apiClient.get("/stages", { params })).data.data;
     },
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const createMutation = useMutation({

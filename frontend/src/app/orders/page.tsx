@@ -95,14 +95,16 @@ export default function OrdersPage() {
   const { data: parties = [] } = useQuery<Party[]>({
     queryKey: ["parties"],
     queryFn: async () => (await apiClient.get("/parties")).data.data,
-    staleTime: 60_000,
+    enabled: isCreateOpen,
+    staleTime: 300_000,
   });
 
   const { data: presets = [] } = useQuery<RoutingPreset[]>({
     queryKey: ["orders", "presets"],
     queryFn: async () =>
       (await apiClient.get("/orders/routing-presets")).data.data,
-    staleTime: 300_000,
+    enabled: isCreateOpen,
+    staleTime: 600_000,
   });
 
   const {
@@ -121,7 +123,7 @@ export default function OrdersPage() {
       const res = await apiClient.get("/orders", { params });
       return { orders: res.data.data, summary: res.data.summary };
     },
-    staleTime: 20_000,
+    staleTime: 180_000,
   });
 
   const createMutation = useMutation({

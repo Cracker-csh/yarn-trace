@@ -97,6 +97,9 @@ export class PurchaseOrdersService {
     this.cacheService.delPattern(/^dashboard/);
     this.cacheService.delPattern(/^reports/);
     this.cacheService.delPattern(/^inventory/);
+    this.cacheService.delPattern(/^orders/);
+    this.cacheService.delPattern(/^flow/);
+    this.cacheService.delPattern(/^plant-rollup/);
   }
 
   // ---------------------------------------------------------------------------

@@ -21,6 +21,8 @@ export class PreparatoryService {
     this.cacheService.delPattern(/^flow/);
     this.cacheService.delPattern(/^orders/);
     this.cacheService.delPattern(/^loom-plan/);
+    this.cacheService.delPattern(/^plant-rollup/);
+    this.cacheService.delPattern(/^dashboard/);
   }
 
   /**
@@ -91,97 +93,75 @@ export class PreparatoryService {
     beamType?: string;
     salesOrderId?: string;
   } = {}) {
-    const where: any = {};
-    if (filter.salesOrderId) where.salesOrderId = filter.salesOrderId;
-    if (filter.status && filter.status !== 'ALL') where.status = filter.status;
-    if (filter.beamType && filter.beamType !== 'ALL') where.beamType = filter.beamType;
-    if (filter.search?.trim()) {
-      const q = filter.search.trim();
-      where.OR = [
-        { beamNumber: { contains: q, mode: 'insensitive' } },
-        { soNumber: { contains: q, mode: 'insensitive' } },
-        { yarnCount: { contains: q, mode: 'insensitive' } },
-        { loomNumber: { contains: q, mode: 'insensitive' } },
-      ];
-    }
-
-    const beams = await this.prisma.beam.findMany({
-      where,
-      include: {
-        salesOrder: {
+    const allBeams = await this.cacheService.getOrSet(
+      'preparatory:all-base',
+      async () => {
+        const beams = await this.prisma.beam.findMany({
           include: {
-            customer: { select: { id: true, name: true, code: true } },
-            yarnRequirements: {
-              where: { isArchived: false, isActive: true },
-              select: { purpose: true, yarnCount: true, requiredKg: true, issuedKg: true },
+            salesOrder: {
+              include: {
+                customer: { select: { id: true, name: true, code: true } },
+                yarnRequirements: {
+                  where: { isArchived: false, isActive: true },
+                  select: { purpose: true, yarnCount: true, requiredKg: true, issuedKg: true },
+                },
+                transactions: {
+                  where: { type: TransactionType.ISSUED },
+                  select: { purpose: true, kilos: true },
+                },
+              },
             },
-            transactions: {
-              where: { type: TransactionType.ISSUED },
-              select: { purpose: true, kilos: true },
-            },
+            recordedBy: { select: { firstName: true, lastName: true } },
           },
-        },
-        recordedBy: { select: { firstName: true, lastName: true } },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        const chronological = [...beams].reverse();
+        const runningConsumedBySoType: Record<string, number> = {};
+        const beamBalanceMap: Record<string, number> = {};
+
+        for (const b of chronological) {
+          const key = `${b.salesOrderId}:${b.beamType}`;
+          const issuedForPurpose = (b.salesOrder.transactions || [])
+            .filter((t) => (t.purpose || '').toUpperCase() === b.beamType)
+            .reduce((a, t) => a + Number(t.kilos || 0), 0);
+          const reqForPurpose = (b.salesOrder.yarnRequirements || [])
+            .filter((r) => (r.purpose || '').toUpperCase() === b.beamType)
+            .reduce((a, r) => a + Math.max(Number(r.issuedKg || 0), Number(r.requiredKg || 0)), 0);
+
+          const startingPool = issuedForPurpose > 0 ? issuedForPurpose : reqForPurpose;
+          runningConsumedBySoType[key] =
+            (runningConsumedBySoType[key] || 0) + Number(b.yarnConsumedKg);
+          beamBalanceMap[b.id] = Number(
+            (startingPool - runningConsumedBySoType[key]).toFixed(4),
+          );
+        }
+
+        return beams.map((b) => ({
+          ...b,
+          tapePerPc: b.tapePerPc ? Number(b.tapePerPc) : null,
+          yarnCountNum: Number(b.yarnCountNum),
+          lengthMade: Number(b.lengthMade),
+          yarnConsumedKg: Number(b.yarnConsumedKg),
+          remainingSoYarnBalanceKg: beamBalanceMap[b.id] ?? 0,
+        }));
       },
-      orderBy: { createdAt: 'desc' },
+      300,
+    );
+
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+    const enriched = allBeams.filter((b) => {
+      if (filter.salesOrderId && b.salesOrderId !== filter.salesOrderId) return false;
+      if (filter.status && filter.status !== 'ALL' && b.status !== filter.status) return false;
+      if (filter.beamType && filter.beamType !== 'ALL' && b.beamType !== filter.beamType) return false;
+      if (searchQ) {
+        const hay = `${b.beamNumber} ${b.soNumber} ${b.yarnCount} ${b.loomNumber || ''}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
     });
 
-    // Compute per-SO running yarn balance across ALL beams of each matched SO (independent of status/type filter)
-    const matchedSoIds = Array.from(new Set(beams.map((b) => b.salesOrderId)));
-    const allSoBeams =
-      matchedSoIds.length > 0
-        ? await this.prisma.beam.findMany({
-            where: { salesOrderId: { in: matchedSoIds } },
-            select: {
-              id: true,
-              salesOrderId: true,
-              beamType: true,
-              yarnConsumedKg: true,
-              createdAt: true,
-            },
-            orderBy: { createdAt: 'asc' },
-          })
-        : [];
-
-    const soPoolsById = new Map<string, (typeof beams)[number]['salesOrder']>();
-    for (const b of beams) {
-      if (!soPoolsById.has(b.salesOrderId)) {
-        soPoolsById.set(b.salesOrderId, b.salesOrder);
-      }
-    }
-
-    const runningConsumedBySoType: Record<string, number> = {};
-    const beamBalanceMap: Record<string, number> = {};
-
-    for (const b of allSoBeams) {
-      const so = soPoolsById.get(b.salesOrderId);
-      if (!so) continue;
-      const key = `${b.salesOrderId}:${b.beamType}`;
-      const issuedForPurpose = (so.transactions || [])
-        .filter((t) => (t.purpose || '').toUpperCase() === b.beamType)
-        .reduce((a, t) => a + Number(t.kilos || 0), 0);
-      const reqForPurpose = (so.yarnRequirements || [])
-        .filter((r) => (r.purpose || '').toUpperCase() === b.beamType)
-        .reduce((a, r) => a + Math.max(Number(r.issuedKg || 0), Number(r.requiredKg || 0)), 0);
-
-      const startingPool = issuedForPurpose > 0 ? issuedForPurpose : reqForPurpose;
-      runningConsumedBySoType[key] =
-        (runningConsumedBySoType[key] || 0) + Number(b.yarnConsumedKg);
-      beamBalanceMap[b.id] = Number(
-        (startingPool - runningConsumedBySoType[key]).toFixed(4),
-      );
-    }
-
     const todayStr = new Date().toISOString().split('T')[0];
-    const enriched = beams.map((b) => ({
-      ...b,
-      tapePerPc: b.tapePerPc ? Number(b.tapePerPc) : null,
-      yarnCountNum: Number(b.yarnCountNum),
-      lengthMade: Number(b.lengthMade),
-      yarnConsumedKg: Number(b.yarnConsumedKg),
-      remainingSoYarnBalanceKg: beamBalanceMap[b.id] ?? 0,
-    }));
-
     const summary = {
       beamsToday: enriched.filter(
         (b) => new Date(b.createdAt).toISOString().split('T')[0] === todayStr,

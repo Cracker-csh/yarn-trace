@@ -57,7 +57,8 @@ export default function ProcurementPage() {
   const { data: parties = [] } = useQuery<Party[]>({
     queryKey: ["parties"],
     queryFn: async () => (await apiClient.get("/parties")).data.data,
-    staleTime: 60_000,
+    enabled: isRaiseOpen,
+    staleTime: 300_000,
   });
 
   const { data, isLoading, isFetching, refetch } = useQuery<{
@@ -77,7 +78,7 @@ export default function ProcurementPage() {
         await apiClient.get("/plant-rollup/net-to-procure", { params })
       ).data.data;
     },
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const createPoMutation = useMutation({
