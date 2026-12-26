@@ -224,11 +224,15 @@ export default function CreateOrderModal({
     try {
       await onSubmit(payload);
     } catch (err: any) {
+      const apiMessage = err?.response?.data?.message;
+      const apiErrors = Array.isArray(err?.response?.data?.errors)
+        ? err.response.data.errors.join(", ")
+        : null;
       const msg =
-        err?.response?.data?.message ||
-        (Array.isArray(err?.response?.data?.errors)
-          ? err.response.data.errors.join(", ")
-          : null) ||
+        (apiMessage && apiMessage !== "Validation failed" ? apiMessage : null) ||
+        apiErrors ||
+        apiMessage ||
+        err?.message ||
         "Failed to save Sales Order";
       setError(msg);
     }
@@ -240,7 +244,7 @@ export default function CreateOrderModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="relative w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-2xl my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600 border border-brand-200">
               <ClipboardList className="h-4 w-4" />
@@ -264,7 +268,7 @@ export default function CreateOrderModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 font-medium">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
