@@ -431,21 +431,21 @@ export default function PurchaseOrdersPage() {
               </Button>
             </div>
           ) : purchaseOrders.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="overflow-x-auto rounded-md border border-slate-200">
               <table className="w-full min-w-[1000px] text-xs text-left">
-                <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase tracking-wider text-[10px]">
+                <thead className="bg-slate-50/90 text-slate-600 font-semibold border-b border-slate-200 text-[11px]">
                   <tr>
-                    <th className="py-3 px-3.5">PO Number</th>
-                    <th className="py-3 px-3">Party / Buyer</th>
-                    <th className="py-3 px-3">Order Date</th>
-                    <th className="py-3 px-3">Shipment Due</th>
-                    <th className="py-3 px-3 text-center">Requirements</th>
-                    <th className="py-3 px-3 text-right">Total Req (KG)</th>
-                    <th className="py-3 px-3 text-right">Issued (KG)</th>
-                    <th className="py-3 px-3 text-right">Remaining (KG)</th>
-                    <th className="py-3 px-3 min-w-[130px]">Fulfillment</th>
-                    <th className="py-3 px-3 text-center">Status</th>
-                    <th className="py-3 px-3 text-center">Actions</th>
+                    <th className="py-2.5 px-3.5">PO Number</th>
+                    <th className="py-2.5 px-3">Party / Buyer</th>
+                    <th className="py-2.5 px-3">Order Date</th>
+                    <th className="py-2.5 px-3">Shipment Due</th>
+                    <th className="py-2.5 px-3 text-center">Requirements</th>
+                    <th className="py-2.5 px-3 text-right">Total Req (KG)</th>
+                    <th className="py-2.5 px-3 text-right">Issued (KG)</th>
+                    <th className="py-2.5 px-3 text-right">Remaining (KG)</th>
+                    <th className="py-2.5 px-3 min-w-[130px]">Fulfillment</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
+                    <th className="py-2.5 px-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700 bg-white">

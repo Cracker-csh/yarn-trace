@@ -255,98 +255,70 @@ export default function ProductsPage() {
       />
 
       {/* KPI Overview Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {/* Total Finished Output */}
-        <Card className="bg-gradient-to-br from-white to-slate-50 border-slate-200 shadow-sm hover:shadow transition-shadow">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Total Finished Output
-                </p>
-                <h3 className="text-xl font-bold text-slate-900 mt-1 font-mono">
-                  {summary.totalOutputKg.toLocaleString(undefined, {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 2,
-                  })}{" "}
-                  <span className="text-xs font-normal text-slate-500">KG</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Across {summary.totalBatches} registered batches
-                </p>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 border border-brand-200 shadow-sm">
-                <Layers className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Total Finished Output</span>
+              <Layers className="h-4 w-4 text-slate-400" />
             </div>
+            <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
+              {summary.totalOutputKg.toLocaleString(undefined, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2,
+              })}{" "}
+              <span className="text-xs font-normal text-slate-500">KG</span>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Across {summary.totalBatches} registered batches
+            </p>
           </CardContent>
         </Card>
 
-        {/* Ready for Delivery */}
-        <Card className="bg-gradient-to-br from-white to-slate-50 border-slate-200 shadow-sm hover:shadow transition-shadow">
+        <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Ready for Delivery
-                </p>
-                <h3 className="text-xl font-bold text-emerald-700 mt-1 font-mono">
-                  {summary.readyBatchesCount}{" "}
-                  <span className="text-xs font-normal text-slate-500">Batches</span>
-                </h3>
-                <p className="text-[11px] text-emerald-600 font-medium mt-0.5">
-                  Passed QA inspection
-                </p>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-sm">
-                <PackageCheck className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Ready for Delivery</span>
+              <PackageCheck className="h-4 w-4 text-slate-400" />
             </div>
+            <div className="font-display text-lg sm:text-xl font-semibold text-emerald-700 mt-1.5 font-mono tabular-nums">
+              {summary.readyBatchesCount}{" "}
+              <span className="text-xs font-normal text-slate-500">Batches</span>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Passed QA inspection
+            </p>
           </CardContent>
         </Card>
 
-        {/* Delivered Products */}
-        <Card className="bg-gradient-to-br from-white to-slate-50 border-slate-200 shadow-sm hover:shadow transition-shadow">
+        <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Dispatched / Delivered
-                </p>
-                <h3 className="text-xl font-bold text-purple-700 mt-1 font-mono">
-                  {summary.deliveredBatchesCount}{" "}
-                  <span className="text-xs font-normal text-slate-500">Batches</span>
-                </h3>
-                <p className="text-[11px] text-purple-600 mt-0.5">
-                  Delivered to buyer parties
-                </p>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600 border border-purple-200 shadow-sm">
-                <Truck className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Dispatched / Delivered</span>
+              <Truck className="h-4 w-4 text-slate-400" />
             </div>
+            <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
+              {summary.deliveredBatchesCount}{" "}
+              <span className="text-xs font-normal text-slate-500">Batches</span>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Delivered to buyer parties
+            </p>
           </CardContent>
         </Card>
 
-        {/* Average Production Yield */}
-        <Card className="bg-gradient-to-br from-white to-slate-50 border-slate-200 shadow-sm hover:shadow transition-shadow">
+        <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Average Output Yield
-                </p>
-                <h3 className="text-xl font-bold text-amber-700 mt-1 font-mono">
-                  {summary.averageYieldPct.toFixed(1)}%
-                </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  From {summary.totalConsumedYarnKg.toFixed(0)} KG yarn consumed
-                </p>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200 shadow-sm">
-                <TrendingUp className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Average Output Yield</span>
+              <TrendingUp className="h-4 w-4 text-slate-400" />
             </div>
+            <div className="font-display text-lg sm:text-xl font-semibold text-brand-700 mt-1.5 font-mono tabular-nums">
+              {summary.averageYieldPct.toFixed(1)}%
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              From {summary.totalConsumedYarnKg.toFixed(0)} KG yarn consumed
+            </p>
           </CardContent>
         </Card>
       </div>

@@ -257,83 +257,63 @@ export default function ReportsPage() {
       />
 
       {/* KPI Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex items-center justify-between gap-3 min-h-[105px] min-w-0">
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-amber-500 rounded-l-xl" />
-          <div className="pl-1.5 min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
-              Authoritative Stock
-            </p>
-            <h3 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums break-words">
-              {isKpiLoading ? (
-                <Skeleton className="h-7 w-28" />
-              ) : (
-                `${Number(kpiData?.totalStockKg || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
-              )}
-            </h3>
-            <p className="text-xs font-medium text-slate-500 mt-1 truncate">
-              {kpiData?.totalStockBags ?? 0} active physical bags
-            </p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <div className="bg-white border border-slate-200/90 rounded-lg px-4 py-3.5 shadow-card min-w-0">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500 truncate">Authoritative Stock</span>
+            <Boxes className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
-            <Boxes className="h-5 w-5" />
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isKpiLoading ? (
+              <Skeleton className="h-6 w-28" />
+            ) : (
+              `${Number(kpiData?.totalStockKg || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
+            )}
           </div>
+          <p className="text-[11px] text-slate-500 mt-1 truncate">
+            {kpiData?.totalStockBags ?? 0} active physical bags
+          </p>
         </div>
 
-        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex items-center justify-between gap-3 min-h-[105px] min-w-0">
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 rounded-l-xl" />
-          <div className="pl-1.5 min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
-              Total Inward Received
-            </p>
-            <h3 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums break-words">
-              {isKpiLoading ? (
-                <Skeleton className="h-7 w-28" />
-              ) : (
-                `${Number(kpiData?.receivedKg || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
-              )}
-            </h3>
-            <p className="text-xs font-medium text-slate-500 mt-1 truncate">Supplier gate passes</p>
+        <div className="bg-white border border-slate-200/90 rounded-lg px-4 py-3.5 shadow-card min-w-0">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500 truncate">Total Inward Received</span>
+            <ArrowDownLeft className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
-            <ArrowDownLeft className="h-5 w-5" />
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isKpiLoading ? (
+              <Skeleton className="h-6 w-28" />
+            ) : (
+              `${Number(kpiData?.receivedKg || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
+            )}
           </div>
+          <p className="text-[11px] text-slate-500 mt-1 truncate">Supplier gate passes</p>
         </div>
 
-        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex items-center justify-between gap-3 min-h-[105px] min-w-0">
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-sky-500 rounded-l-xl" />
-          <div className="pl-1.5 min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
-              Total Issued to Floor
-            </p>
-            <h3 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums break-words">
-              {isKpiLoading ? (
-                <Skeleton className="h-7 w-28" />
-              ) : (
-                `${Number(kpiData?.issuedKg || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
-              )}
-            </h3>
-            <p className="text-xs font-medium text-slate-500 mt-1 truncate">Production allocations</p>
+        <div className="bg-white border border-slate-200/90 rounded-lg px-4 py-3.5 shadow-card min-w-0">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500 truncate">Total Issued to Floor</span>
+            <ArrowUpRight className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0">
-            <ArrowUpRight className="h-5 w-5" />
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isKpiLoading ? (
+              <Skeleton className="h-6 w-28" />
+            ) : (
+              `${Number(kpiData?.issuedKg || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
+            )}
           </div>
+          <p className="text-[11px] text-slate-500 mt-1 truncate">Production allocations</p>
         </div>
 
-        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex items-center justify-between gap-3 min-h-[105px] min-w-0">
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 rounded-l-xl" />
-          <div className="pl-1.5 min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
-              Active Master Lots
-            </p>
-            <h3 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums break-words">
-              {isKpiLoading ? <Skeleton className="h-7 w-12" /> : kpiData?.totalLotsCount || 0}
-            </h3>
-            <p className="text-xs font-medium text-slate-500 mt-1 truncate">Tracked yarn batches</p>
+        <div className="bg-white border border-slate-200/90 rounded-lg px-4 py-3.5 shadow-card min-w-0">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500 truncate">Active Master Lots</span>
+            <Factory className="h-4 w-4 text-slate-400 shrink-0" />
           </div>
-          <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
-            <Factory className="h-5 w-5" />
+          <div className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 tabular-nums">
+            {isKpiLoading ? <Skeleton className="h-6 w-12" /> : kpiData?.totalLotsCount || 0}
           </div>
+          <p className="text-[11px] text-slate-500 mt-1 truncate">Tracked yarn batches</p>
         </div>
       </div>
 
@@ -680,48 +660,48 @@ export default function ReportsPage() {
         </div>
 
         {/* Card 4: Audit & Compliance */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between group">
+        <div className="bg-white border border-slate-200/90 rounded-lg p-4 shadow-card flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+            <div className="flex items-center justify-between mb-2.5">
+              <ShieldCheck className="h-4.5 w-4.5 text-brand-700" />
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                 Audit Trail
               </span>
             </div>
-            <h4 className="text-base font-bold text-slate-900 group-hover:text-indigo-700 transition-colors">
-              Audit & Compliance
+            <h4 className="font-display text-sm font-semibold text-slate-900">
+              Audit &amp; Compliance
             </h4>
             <p className="text-xs text-slate-500 leading-relaxed mt-1">
               Include the complete chronological audit trail inside the Excel workbook.
             </p>
 
-            <div className="bg-indigo-50/60 border border-indigo-100 rounded-xl p-3 my-4 space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-800">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+            <div className="bg-slate-50 border border-slate-200 rounded-md p-2.5 my-3.5 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-800">
+                <Check className="h-3.5 w-3.5 text-brand-700 shrink-0" />
                 <span>Chronological mutation event log</span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
-                <Check className="h-3 w-3 text-indigo-600 shrink-0" />
-                <span>User attribution, timestamps & IP addresses</span>
+                <Check className="h-3 w-3 text-brand-700 shrink-0" />
+                <span>User attribution, timestamps &amp; IP addresses</span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
-                <Check className="h-3 w-3 text-indigo-600 shrink-0" />
+                <Check className="h-3 w-3 text-brand-700 shrink-0" />
                 <span>Structured Old / New values in Sheet 11</span>
               </div>
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={handleExportMaster}
             disabled={isExporting}
-            className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-semibold rounded-lg shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+            className="w-full gap-1.5"
           >
             <History className="h-3.5 w-3.5" />
             <span>Download Audit Report</span>
-          </button>
+          </Button>
         </div>
       </div>
 

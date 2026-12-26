@@ -6,5 +6,5 @@ export interface NavItem {
   icon: LucideIcon;
   badge?: string | number;
   requiredPermission?: string;
-  section?: "MAIN" | "PLANT" | "COMMERCIAL" | "GOVERNANCE";
+  section?: "MAIN" | "COMMERCIAL" | "PLANT" | "REPORTING" | "ADMINISTRATION";
 }

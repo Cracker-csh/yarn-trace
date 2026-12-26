@@ -247,82 +247,78 @@ export default function PreparatoryPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : beams.length === 0 ? (
-          <EmptyState
-            icon={ScrollText}
-            title="No Beams Logged Yet"
-            description="Log a Pile or Ground beam against a Sales Order to compute yarn consumed and feed Loom Plan."
-            actionLabel={canManagePlant ? "Log Beam" : undefined}
-            onAction={canManagePlant ? () => setIsLogModalOpen(true) : undefined}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={ScrollText}
+              title="No Beams Logged Yet"
+              description="Log a Pile or Ground beam against a Sales Order to compute yarn consumed and feed Loom Plan."
+              actionLabel={canManagePlant ? "Log Beam" : undefined}
+              onAction={canManagePlant ? () => setIsLogModalOpen(true) : undefined}
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">SO</th>
-                  <th className="py-3 px-3">Type</th>
-                  <th className="py-3 px-3">Beam</th>
-                  <th className="py-3 px-3">Count &amp; Ends</th>
-                  <th className="py-3 px-3 text-right">Made (m)</th>
-                  <th className="py-3 px-3 text-right">Yarn Used</th>
-                  <th className="py-3 px-3 text-right">SO Bal (kg)</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Loom</th>
-                  {canManagePlant && <th className="py-3 px-4 text-right">Actions</th>}
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">SO No</th>
+                  <th className="py-2.5 px-3">Type</th>
+                  <th className="py-2.5 px-3">Beam No</th>
+                  <th className="py-2.5 px-3">Count &amp; Ends</th>
+                  <th className="py-2.5 px-3 text-right">Length (m)</th>
+                  <th className="py-2.5 px-3 text-right">Yarn Used</th>
+                  <th className="py-2.5 px-3 text-right">SO Bal (kg)</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Loom</th>
+                  {canManagePlant && <th className="py-2.5 px-3.5 text-right">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {beams.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900">{b.soNumber}</td>
-                    <td className="py-3 px-3">
+                  <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{b.soNumber}</td>
+                    <td className="py-2.5 px-3">
                       <Badge
-                        variant="outline"
-                        className={
-                          b.beamType === "PILE"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-indigo-50 text-indigo-700 border-indigo-200"
-                        }
+                        variant={b.beamType === "PILE" ? "warning" : "secondary"}
                       >
                         {b.beamType === "PILE" ? "Pile" : "Ground"}
                       </Badge>
                     </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-800">{b.beamNumber}</td>
-                    <td className="py-3 px-3 text-slate-600">
-                      {b.yarnCount} · {b.totalEnds} ends
+                    <td className="py-2.5 px-3 font-mono font-medium text-slate-800">{b.beamNumber}</td>
+                    <td className="py-2.5 px-3 text-slate-600">
+                      {b.yarnCount} · <span className="font-mono">{b.totalEnds}</span> ends
                     </td>
-                    <td className="py-3 px-3 text-right font-mono">{b.lengthMade}m</td>
-                    <td className="py-3 px-3 text-right font-mono font-semibold text-slate-900">
+                    <td className="py-2.5 px-3 text-right font-mono">{b.lengthMade}m</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900">
                       {b.yarnConsumedKg.toFixed(2)} kg
                     </td>
-                    <td className="py-3 px-3 text-right font-mono text-slate-600">
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-600">
                       {b.remainingSoYarnBalanceKg.toFixed(2)}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-2.5 px-3">
                       <Badge
-                        variant="outline"
-                        className={
+                        variant={
                           b.status === "READY"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            ? "success"
                             : b.status === "ALLOCATED"
-                              ? "bg-sky-50 text-sky-700 border-sky-200"
-                              : "bg-amber-50 text-amber-700 border-amber-200"
+                              ? "brand"
+                              : "warning"
                         }
                       >
                         {b.status.replace("_", " ")}
                       </Badge>
                     </td>
-                    <td className="py-3 px-3 font-mono text-slate-700">
+                    <td className="py-2.5 px-3 font-mono text-slate-700">
                       {b.loomNumber || "—"}
                     </td>
                     {canManagePlant && (
-                      <td className="py-3 px-4 text-right space-x-1.5">
+                      <td className="py-2.5 px-3.5 text-right space-x-1.5">
                         {(b.status === "SIZING_QUEUE" || b.status === "WARPING") && (
                           <Button
                             size="sm"
@@ -495,13 +491,22 @@ export default function PreparatoryPage() {
               Direct-warp beam (send to Sizing Queue before Ready)
             </label>
 
-            <div className="rounded-lg border border-brand-200 bg-brand-50/60 p-3 flex items-center justify-between text-xs">
-              <span>
-                Computed Yarn Consumed: <strong className="font-mono text-brand-700">{previewYarnKg} kg</strong>
-              </span>
-              <span>
-                Piece Equivalent: <strong className="font-mono text-slate-900">{previewPieces} pcs</strong>
-              </span>
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 space-y-1 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600">
+                  Calculated Yarn Consumed:
+                </span>
+                <strong className="font-mono font-semibold text-brand-700 tabular-nums">{previewYarnKg} kg</strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600">
+                  Piece Equivalent:
+                </span>
+                <strong className="font-mono font-semibold text-slate-900 tabular-nums">{previewPieces} pcs</strong>
+              </div>
+              <div className="pt-1 border-t border-slate-200/80 text-[11px] font-mono text-slate-500">
+                Formula: ({lengthMade || 0}m × {totalEnds || 0} ends) ÷ ({yarnCountNum || 0} Ne × 1693)
+              </div>
             </div>
 
             <DialogFooter>

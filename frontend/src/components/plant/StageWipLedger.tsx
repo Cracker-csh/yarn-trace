@@ -217,102 +217,114 @@ export default function StageWipLedger({
         <StatCard title="Lots / Shades" value={summary.lotsCount} subtitle="distinct lots tracked" icon={Tag} accentColor="slate" />
       </div>
 
-      <Card className="mb-5 border-slate-200/80">
-        <CardContent className="p-4 flex flex-wrap items-center gap-3">
+      <Card className="mb-4 border-slate-200/90">
+        <CardContent className="p-3 flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search SO No or Lot / Shade..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none"
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/15 focus:border-brand-600"
             />
           </div>
           {hasSubSteps && (
-            <select
-              value={subStepFilter}
-              onChange={(e) => setSubStepFilter(e.target.value as any)}
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 font-medium"
-            >
-              <option value="ALL">All CSP Sub-Steps</option>
-              <option value="CUT">Cut</option>
-              <option value="STITCH">Stitch</option>
-              <option value="PACK">Pack</option>
-            </select>
+            <div className="inline-flex rounded-md border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+              {(["ALL", "CUT", "STITCH", "PACK"] as const).map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => setSubStepFilter(step)}
+                  className={`px-2.5 py-1 rounded font-medium transition-colors ${
+                    subStepFilter === step
+                      ? "bg-white text-slate-900 shadow-card"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {step === "ALL" ? "All Steps" : step === "CUT" ? "Cut" : step === "STITCH" ? "Stitch" : "Pack"}
+                </button>
+              ))}
+            </div>
           )}
+          <div className="ml-auto text-[11px] font-mono text-slate-500">
+            WIP = Opening + In − Out − Rejects
+          </div>
         </CardContent>
       </Card>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={Layers}
-            title={`No ${title} Movements Yet`}
-            description="Log pieces moving In, Out, and Rejects for an active Sales Order. Input cannot exceed the prior stage's output."
-            actionLabel={canManagePlant ? "Log Movement" : undefined}
-            onAction={canManagePlant ? () => setIsModalOpen(true) : undefined}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={Layers}
+              title={`No ${title} Movements Yet`}
+              description="Log pieces moving In, Out, and Rejects for an active Sales Order. Input cannot exceed the prior stage's output."
+              actionLabel={canManagePlant ? "Log Movement" : undefined}
+              onAction={canManagePlant ? () => setIsModalOpen(true) : undefined}
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">SO</th>
-                  <th className="py-3 px-3">Date</th>
-                  {hasDyeingRoute && <th className="py-3 px-3">Route</th>}
-                  {hasSubSteps && <th className="py-3 px-3">Sub-step</th>}
-                  <th className="py-3 px-3">Lot / Shade</th>
-                  <th className="py-3 px-3 text-right">Opening</th>
-                  <th className="py-3 px-3 text-right">In (pcs)</th>
-                  <th className="py-3 px-3 text-right">Out (pcs)</th>
-                  <th className="py-3 px-3 text-right">Rejects</th>
-                  <th className="py-3 px-4 text-right">WIP</th>
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">SO No</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  {hasDyeingRoute && <th className="py-2.5 px-3">Route</th>}
+                  {hasSubSteps && <th className="py-2.5 px-3">Sub-Step</th>}
+                  <th className="py-2.5 px-3">Lot / Shade</th>
+                  <th className="py-2.5 px-3 text-right">Opening</th>
+                  <th className="py-2.5 px-3 text-right">In (pcs)</th>
+                  <th className="py-2.5 px-3 text-right">Out (pcs)</th>
+                  <th className="py-2.5 px-3 text-right">Rejects</th>
+                  <th className="py-2.5 px-3.5 text-right">WIP Balance</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
-                      <div className="font-mono font-bold text-slate-900">{r.soNumber}</div>
-                      <div className="text-[11px] text-slate-400">
+                  <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2.5 px-3.5">
+                      <div className="font-mono font-semibold text-slate-900">{r.soNumber}</div>
+                      <div className="text-[11px] text-slate-500">
                         {r.salesOrder?.customer?.name || ""}
                       </div>
                     </td>
-                    <td className="py-3 px-3 text-slate-600 tabular-nums">
+                    <td className="py-2.5 px-3 text-slate-600">
                       {new Date(r.date).toLocaleDateString()}
                     </td>
                     {hasDyeingRoute && (
-                      <td className="py-3 px-3">
-                        <Badge
-                          variant="outline"
-                          className={
-                            r.route === "YARN"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : "bg-cyan-50 text-cyan-700 border-cyan-200"
-                          }
-                        >
-                          {r.route === "YARN" ? "Yarn" : "Fabric"}
+                      <td className="py-2.5 px-3">
+                        <Badge variant={r.route === "YARN" ? "warning" : "brand"}>
+                          {r.route === "YARN" ? "Yarn Dye" : "Fabric Dye"}
                         </Badge>
                       </td>
                     )}
                     {hasSubSteps && (
-                      <td className="py-3 px-3">
-                        <Badge variant="outline" className="text-[11px]">
+                      <td className="py-2.5 px-3">
+                        <Badge
+                          variant={
+                            r.subStep === "PACK"
+                              ? "success"
+                              : r.subStep === "STITCH"
+                                ? "brand"
+                                : "secondary"
+                          }
+                        >
                           {r.subStep || "PACK"}
                         </Badge>
                       </td>
                     )}
-                    <td className="py-3 px-3 font-mono text-slate-700">{r.lotShade || "—"}</td>
-                    <td className="py-3 px-3 text-right font-mono text-slate-500">{r.openingPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono font-semibold text-slate-900">{r.inPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono font-semibold text-emerald-700">{r.outPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono text-red-600">{r.rejectsPcs}</td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">{r.wipPcs}</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-700">{r.lotShade || "—"}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-500">{r.openingPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-medium text-slate-900">{r.inPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-700">{r.outPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-red-700">{r.rejectsPcs}</td>
+                    <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-900">{r.wipPcs}</td>
                   </tr>
                 ))}
               </tbody>
@@ -419,17 +431,24 @@ export default function StageWipLedger({
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <Label className="text-xs font-semibold mb-1 block">In (pcs) *</Label>
+                <Label className="text-xs font-medium mb-1 block">In (pcs) *</Label>
                 <Input type="number" min={0} value={inPcs} onChange={(e) => setInPcs(e.target.value)} required className="h-9 text-xs font-mono" />
               </div>
               <div>
-                <Label className="text-xs font-semibold mb-1 block">Out (pcs) *</Label>
+                <Label className="text-xs font-medium mb-1 block">Out (pcs) *</Label>
                 <Input type="number" min={0} value={outPcs} onChange={(e) => setOutPcs(e.target.value)} required className="h-9 text-xs font-mono" />
               </div>
               <div>
-                <Label className="text-xs font-semibold mb-1 block">Rejects</Label>
+                <Label className="text-xs font-medium mb-1 block">Rejects</Label>
                 <Input type="number" min={0} value={rejectsPcs} onChange={(e) => setRejectsPcs(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
+            </div>
+
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between text-xs tabular-nums">
+              <span className="text-slate-600">Net Entry WIP Change (In − Out − Rejects)</span>
+              <strong className="font-mono font-semibold text-slate-900">
+                {(Number(inPcs || 0) - Number(outPcs || 0) - Number(rejectsPcs || 0)).toLocaleString()} pcs
+              </strong>
             </div>
 
             <div>

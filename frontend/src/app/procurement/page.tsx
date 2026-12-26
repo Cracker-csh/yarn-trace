@@ -173,70 +173,72 @@ export default function ProcurementPage() {
         <StatCard title="Open Lines" value={summary.openPendingLines} subtitle="Pending SO/PO lines" icon={Layers} accentColor="blue" />
       </div>
 
-      <Card className="mb-5 border-slate-200/80">
-        <CardContent className="p-4">
+      <Card className="mb-4 border-slate-200/90">
+        <CardContent className="p-3">
           <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search yarn count or SO/PO reference..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none"
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/15 focus:border-brand-600"
             />
           </div>
         </CardContent>
       </Card>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={ShoppingBag}
-            title="No Open Yarn Requirements"
-            description="Add yarn requirements on Orders or Purchase Orders to evaluate count-wise shortfalls."
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={ShoppingBag}
+              title="No Open Yarn Requirements"
+              description="Add yarn requirements on Orders or Purchase Orders to evaluate count-wise shortfalls."
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">Yarn Count</th>
-                  <th className="py-3 px-3 text-right">Required Outstanding (KG)</th>
-                  <th className="py-3 px-3 text-right">Available (All Loc. KG)</th>
-                  <th className="py-3 px-3 text-right">Net to Procure</th>
-                  <th className="py-3 px-3 text-right">Pending Lines</th>
-                  <th className="py-3 px-3">Linked SO / POs</th>
-                  {canManagePurchaseOrders && <th className="py-3 px-4 text-right">Action</th>}
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">Yarn Count</th>
+                  <th className="py-2.5 px-3 text-right">Required Outstanding (KG)</th>
+                  <th className="py-2.5 px-3 text-right">Available (All Loc. KG)</th>
+                  <th className="py-2.5 px-3 text-right">Net to Procure</th>
+                  <th className="py-2.5 px-3 text-right">Pending Lines</th>
+                  <th className="py-2.5 px-3">Linked SO / POs</th>
+                  {canManagePurchaseOrders && <th className="py-2.5 px-3.5 text-right">Action</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {rows.map((r) => (
-                  <tr key={r.yarnCount} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-bold text-slate-900">{r.yarnCount}</td>
-                    <td className="py-3 px-3 text-right font-mono">{r.requiredOutstandingKg.toLocaleString()}</td>
-                    <td className="py-3 px-3 text-right font-mono text-slate-700">{r.availableStockKg.toLocaleString()}</td>
-                    <td className="py-3 px-3 text-right">
+                  <tr key={r.yarnCount} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2.5 px-3.5 font-semibold text-slate-900">{r.yarnCount}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">{r.requiredOutstandingKg.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700">{r.availableStockKg.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right">
                       {r.isCovered ? (
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold">
-                          covered
+                        <Badge variant="success">
+                          Covered
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 font-mono font-bold">
-                          {r.netToProcureKg.toLocaleString()} kg
+                        <Badge variant="destructive" className="font-mono">
+                          {r.netToProcureKg.toLocaleString()} kg short
                         </Badge>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono">{r.pendingLines}</td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
+                    <td className="py-2.5 px-3 text-right font-mono">{r.pendingLines}</td>
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
                       {r.references.slice(0, 4).join(", ")}
                       {r.references.length > 4 ? ` +${r.references.length - 4}` : ""}
                     </td>
                     {canManagePurchaseOrders && (
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-3.5 text-right">
                         {!r.isCovered && (
                           <Button
                             size="sm"

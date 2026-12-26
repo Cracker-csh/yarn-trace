@@ -137,57 +137,58 @@ export default function TrimsPage() {
         <StatCard title="In-House" value={summary.inHouse} subtitle="Cleared for dispatch" icon={CheckCircle2} accentColor="emerald" />
       </div>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : trims.length === 0 ? (
-          <EmptyState
-            icon={Tag}
-            title="No Trim Items Tracked"
-            description="Add trims (labels, hang tags, cartons) linked to Sales Orders so dispatch readiness gates can verify them."
-            actionLabel={canManageDispatch ? "Add Trim" : undefined}
-            onAction={canManageDispatch ? () => { setFormError(null); setIsAddOpen(true); } : undefined}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={Tag}
+              title="No Trim Items Tracked"
+              description="Add trims (labels, hang tags, cartons) linked to Sales Orders so dispatch readiness gates can verify them."
+              actionLabel={canManageDispatch ? "Add Trim" : undefined}
+              onAction={canManageDispatch ? () => { setFormError(null); setIsAddOpen(true); } : undefined}
+            />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">SO</th>
-                  <th className="py-3 px-3">Customer</th>
-                  <th className="py-3 px-3">Trim Item</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">In-House Date</th>
-                  {canManageDispatch && <th className="py-3 px-4 text-right">Update</th>}
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">SO No</th>
+                  <th className="py-2.5 px-3">Customer</th>
+                  <th className="py-2.5 px-3">Trim Item</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">In-House Date</th>
+                  {canManageDispatch && <th className="py-2.5 px-3.5 text-right">Update</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {trims.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900">{t.soNumber}</td>
-                    <td className="py-3 px-3 text-slate-700">{t.salesOrder?.customer?.name || "—"}</td>
-                    <td className="py-3 px-3 font-medium text-slate-800">{t.trimItem}</td>
-                    <td className="py-3 px-3">
+                  <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{t.soNumber}</td>
+                    <td className="py-2.5 px-3 text-slate-700">{t.salesOrder?.customer?.name || "—"}</td>
+                    <td className="py-2.5 px-3 font-medium text-slate-800">{t.trimItem}</td>
+                    <td className="py-2.5 px-3">
                       <Badge
-                        variant="outline"
-                        className={
+                        variant={
                           t.status === "IN_HOUSE"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            ? "success"
                             : t.status === "ORDERED"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : "bg-red-50 text-red-700 border-red-200"
+                              ? "warning"
+                              : "destructive"
                         }
                       >
-                        {t.status}
+                        {t.status.replace("_", " ")}
                       </Badge>
                     </td>
-                    <td className="py-3 px-3 text-slate-600 tabular-nums">
+                    <td className="py-2.5 px-3 text-slate-600">
                       {t.inHouseDate ? new Date(t.inHouseDate).toLocaleDateString() : "—"}
                     </td>
                     {canManageDispatch && (
-                      <td className="py-3 px-4 text-right space-x-1.5">
+                      <td className="py-2.5 px-3.5 text-right space-x-1.5">
                         {t.status === "PENDING" && (
                           <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => updateMutation.mutate({ id: t.id, status: "ORDERED" })}>
                             Mark Ordered

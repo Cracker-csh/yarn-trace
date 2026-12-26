@@ -53,9 +53,9 @@ export function Dialog({
   const content = (
     <DialogContext.Provider value={{ open, onOpenChange }}>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto w-full h-full">
-        {/* Backdrop with smooth blur fade covering the full screen */}
+        {/* Clean neutral scrim */}
         <div
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm backdrop-enter transition-opacity w-full h-full"
+          className="fixed inset-0 bg-slate-900/50 backdrop-enter transition-opacity w-full h-full"
           onClick={() => onOpenChange(false)}
         />
         <div className="relative z-10 w-full flex justify-center py-4 sm:py-6">
@@ -86,7 +86,7 @@ export function DialogContent({
     <div
       ref={contentRef}
       className={cn(
-        "relative z-50 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-slate-200/90 text-slate-900 p-4 sm:p-6 md:p-7 modal-enter",
+        "relative z-50 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg bg-white shadow-modal border border-slate-200 text-slate-900 p-4 sm:p-5 md:p-6 modal-enter",
         className
       )}
       onClick={(e) => e.stopPropagation()}
@@ -96,7 +96,7 @@ export function DialogContent({
         <button
           type="button"
           onClick={() => context.onOpenChange(false)}
-          className="absolute right-4 top-4 z-10 rounded-lg p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="absolute right-3.5 top-3.5 z-10 rounded-md p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
           aria-label="Close modal"
         >
           <X className="h-4 w-4" />
@@ -113,7 +113,7 @@ export function DialogHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col space-y-1.5 text-left mb-4 sm:mb-5 pr-6", className)}
+      className={cn("flex flex-col space-y-1 text-left mb-4 pr-6", className)}
       {...props}
     />
   );
@@ -125,7 +125,7 @@ export function DialogTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn("text-base sm:text-lg font-bold text-slate-900 font-heading tracking-tight flex items-center gap-2", className)}
+      className={cn("font-display text-base font-semibold text-slate-900 tracking-tight flex items-center gap-2", className)}
       {...props}
     />
   );

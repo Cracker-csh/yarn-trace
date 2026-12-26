@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import AppLayout from "../../../components/layout/AppLayout";
 import PageHeader from "../../../components/common/PageHeader";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { Button } from "../../../components/ui/button";
 import {
   Card,
@@ -48,6 +49,7 @@ export default function OrderDetailPage() {
   const { canManageOrders, canCancelOrders } = usePermissions();
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [newYarnCount, setNewYarnCount] = useState("");
   const [newPurpose, setNewPurpose] = useState("PILE");
   const [newRequiredKg, setNewRequiredKg] = useState("");
@@ -175,12 +177,8 @@ export default function OrderDetailPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      if (confirm(`Cancel SO ${order.soNumber}?`)) {
-                        cancelMutation.mutate();
-                      }
-                    }}
-                    className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50"
+                    onClick={() => setIsCancelConfirmOpen(true)}
+                    className="gap-1.5 text-red-700 border-red-200 hover:bg-red-50"
                   >
                     <Ban className="h-3.5 w-3.5" /> Cancel
                   </Button>
@@ -304,13 +302,13 @@ export default function OrderDetailPage() {
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
             {stageList.map((st, idx) => (
               <div
                 key={st.key}
-                className={`rounded-lg border p-3 text-center ${
+                className={`rounded-md border p-2.5 text-center ${
                   !st.applicable
-                    ? "bg-slate-50 border-slate-200 text-slate-400"
+                    ? "bg-slate-50/70 border-dashed border-slate-300 text-slate-400"
                     : st.status === "DONE"
                       ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
                       : st.status === "IN_PROGRESS"
@@ -318,16 +316,16 @@ export default function OrderDetailPage() {
                         : "bg-white border-slate-200 text-slate-700"
                 }`}
               >
-                <div className="text-[10px] font-bold uppercase tracking-wider">
+                <div className="text-[11px] font-medium text-slate-500">
                   {idx + 1}. {st.label}
                 </div>
-                <div className="mt-1 text-base font-bold font-mono">
-                  {st.displayValue}
+                <div className="mt-1 text-sm font-semibold font-mono tabular-nums">
+                  {st.applicable ? st.displayValue : "N/A"}
                 </div>
-                <div className="text-[10px] font-mono opacity-80">
+                <div className="text-[10px] font-mono tabular-nums opacity-80 mt-0.5">
                   {st.applicable
                     ? `${st.completed.toLocaleString()} / ${st.target.toLocaleString()} ${st.unit}`
-                    : "Skipped by routing"}
+                    : "Not applicable"}
                 </div>
               </div>
             ))}
@@ -561,6 +559,21 @@ export default function OrderDetailPage() {
         presets={presets}
         isLoading={updateMutation.isPending}
         initialData={order}
+      />
+
+      <ConfirmDialog
+        open={isCancelConfirmOpen}
+        onOpenChange={setIsCancelConfirmOpen}
+        title={`Cancel SO ${order.soNumber}`}
+        description="This marks the Sales Order as cancelled and prevents downstream allocation or dispatch. Existing ledger history remains intact."
+        confirmLabel="Cancel Order"
+        variant="destructive"
+        isLoading={cancelMutation.isPending}
+        onConfirm={() => {
+          cancelMutation.mutate(undefined, {
+            onSuccess: () => setIsCancelConfirmOpen(false),
+          });
+        }}
       />
     </AppLayout>
   );

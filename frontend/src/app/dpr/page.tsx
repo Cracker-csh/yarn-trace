@@ -128,29 +128,29 @@ export default function DprReportPage() {
         <StatCard title="Open Balance" value={summary.totalBalancePcs.toLocaleString()} subtitle="Remaining pieces" icon={Layers} accentColor="slate" />
       </div>
 
-      <Card className="mb-5 border-slate-200/80">
-        <CardContent className="p-4 flex flex-wrap items-center gap-3">
+      <Card className="mb-4 border-slate-200/90">
+        <CardContent className="p-3 flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by Buyer PO, SO No, Customer, or Design..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none"
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/15 focus:border-brand-600"
             />
           </div>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs"
+            className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-700"
             title="Optional stage snapshot date"
           />
           <select
             value={customerId}
             onChange={(e) => setCustomerId(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 font-medium"
+            className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-700 font-medium"
           >
             <option value="ALL">All Customers</option>
             {parties
@@ -162,66 +162,68 @@ export default function DprReportPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={FileSpreadsheet} title="No Orders for DPR" description="Create orders in Commercial → Orders to view the buyer-PO-wise DPR." />
+          <div className="p-4">
+            <EmptyState icon={FileSpreadsheet} title="No Orders for DPR" description="Create orders in Commercial → Orders to view the buyer-PO-wise DPR." />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-3">Buyer PO / SO</th>
-                  <th className="py-3 px-3">Customer</th>
-                  <th className="py-3 px-3 text-right">Order Pcs</th>
-                  <th className="py-3 px-3 text-right">Yarn Iss (kg)</th>
-                  <th className="py-3 px-3 text-right">Beamed</th>
-                  <th className="py-3 px-3 text-right">Woven (Eff)</th>
-                  <th className="py-3 px-3 text-right">Fold</th>
-                  <th className="py-3 px-3 text-right">Dyed</th>
-                  <th className="py-3 px-3 text-right">Shear</th>
-                  <th className="py-3 px-3 text-right">CSP</th>
-                  <th className="py-3 px-3 text-right">Dispatched</th>
-                  <th className="py-3 px-3 text-right">Balance</th>
-                  <th className="py-3 px-3">Stage</th>
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3">Buyer PO / SO</th>
+                  <th className="py-2.5 px-3">Customer</th>
+                  <th className="py-2.5 px-3 text-right">Order Pcs</th>
+                  <th className="py-2.5 px-3 text-right">Yarn Iss (kg)</th>
+                  <th className="py-2.5 px-3 text-right">Beamed</th>
+                  <th className="py-2.5 px-3 text-right">Woven (Eff)</th>
+                  <th className="py-2.5 px-3 text-right">Fold</th>
+                  <th className="py-2.5 px-3 text-right">Dyed</th>
+                  <th className="py-2.5 px-3 text-right">Shear</th>
+                  <th className="py-2.5 px-3 text-right">CSP</th>
+                  <th className="py-2.5 px-3 text-right">Dispatched</th>
+                  <th className="py-2.5 px-3 text-right">Balance</th>
+                  <th className="py-2.5 px-3">Stage</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {rows.map((r) => (
                   <tr
                     key={r.salesOrderId}
                     onClick={() => router.push(`/orders/${r.salesOrderId}`)}
-                    className="hover:bg-slate-50 cursor-pointer"
+                    className="hover:bg-slate-50/90 cursor-pointer transition-colors"
                   >
-                    <td className="py-3 px-3">
-                      <div className="font-mono font-bold text-slate-900">{r.buyerPo}</div>
+                    <td className="py-2.5 px-3">
+                      <div className="font-mono font-semibold text-slate-900">{r.buyerPo}</div>
                       <div className="text-[11px] font-mono text-slate-500">SO {r.soNumber}</div>
                     </td>
-                    <td className="py-3 px-3 text-slate-700 font-medium">{r.customerName}</td>
-                    <td className="py-3 px-3 text-right font-mono">{r.orderPcs.toLocaleString()}</td>
-                    <td className="py-3 px-3 text-right font-mono">{r.yarnIssuedKg.toFixed(1)}</td>
-                    <td className="py-3 px-3 text-right font-mono">{r.beamedPcs.toLocaleString()}</td>
-                    <td className="py-3 px-3 text-right font-mono">
+                    <td className="py-2.5 px-3 text-slate-700 font-medium">{r.customerName}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">{r.orderPcs.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">{r.yarnIssuedKg.toFixed(1)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">{r.beamedPcs.toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">
                       {r.wovenPcs.toLocaleString()}{" "}
                       <span className="text-[10px] text-slate-400">({r.loomEfficiencyPct}%)</span>
                     </td>
-                    <td className="py-3 px-3 text-right font-mono">{r.greyFoldOutPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono">{r.dyedOutPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono">
+                    <td className="py-2.5 px-3 text-right font-mono">{r.greyFoldOutPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">{r.dyedOutPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">
                       {r.shearedOutPcs === null ? (
                         <span className="text-slate-400">N/A</span>
                       ) : (
                         r.shearedOutPcs
                       )}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono">{r.cspPackedPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono font-semibold text-emerald-700">{r.dispatchedPcs}</td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">{r.balancePcs}</td>
-                    <td className="py-3 px-3">
-                      <Badge variant="outline" className="text-[11px]">{r.currentStage}</Badge>
+                    <td className="py-2.5 px-3 text-right font-mono">{r.cspPackedPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-700">{r.dispatchedPcs}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900">{r.balancePcs}</td>
+                    <td className="py-2.5 px-3">
+                      <Badge variant="outline">{r.currentStage}</Badge>
                     </td>
                   </tr>
                 ))}

@@ -154,88 +154,101 @@ export default function DispatchPage() {
         <StatCard title="Dispatched" value={summary.dispatchedCount} subtitle="Fully shipped" icon={Truck} accentColor="blue" />
       </div>
 
-      <Card className="mb-5 border-slate-200/80">
-        <CardContent className="p-4">
+      <Card className="mb-4 border-slate-200/90">
+        <CardContent className="p-3">
           <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search SO No, Buyer PO, or customer..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none"
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 bg-slate-50/70 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/15 focus:border-brand-600"
             />
           </div>
         </CardContent>
       </Card>
 
-      <Card className="border-slate-200/80 overflow-hidden">
+      <Card className="border-slate-200/90 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
+          <div className="p-4 space-y-2.5">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
           </div>
         ) : plan.length === 0 ? (
-          <EmptyState icon={Truck} title="No Orders in Dispatch Queue" description="Create Sales Orders and record CSP packing to schedule dispatches." />
+          <div className="p-4">
+            <EmptyState icon={Truck} title="No Orders in Dispatch Queue" description="Create Sales Orders and record CSP packing to schedule dispatches." />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">SO</th>
-                  <th className="py-3 px-3">Customer</th>
-                  <th className="py-3 px-3">Due</th>
-                  <th className="py-3 px-3 text-right">Packed</th>
-                  <th className="py-3 px-3 text-right">Dispatched</th>
-                  <th className="py-3 px-3">Trims</th>
-                  <th className="py-3 px-3">Blocker</th>
-                  <th className="py-3 px-4">Status</th>
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
+                  <th className="py-2.5 px-3.5">SO No</th>
+                  <th className="py-2.5 px-3">Customer</th>
+                  <th className="py-2.5 px-3">Due Date</th>
+                  <th className="py-2.5 px-3 text-right">Packed / Order</th>
+                  <th className="py-2.5 px-3 text-right">Remaining</th>
+                  <th className="py-2.5 px-3 text-right">Dispatched</th>
+                  <th className="py-2.5 px-3">Trims</th>
+                  <th className="py-2.5 px-3">Buyer Clarity</th>
+                  <th className="py-2.5 px-3">Exact Blocker</th>
+                  <th className="py-2.5 px-3.5">Readiness</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {plan.map((p) => (
-                  <tr key={p.salesOrderId} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900">{p.soNumber}</td>
-                    <td className="py-3 px-3 text-slate-700 font-medium">{p.customerName}</td>
-                    <td className="py-3 px-3 tabular-nums text-slate-600">
-                      {new Date(p.dispatchDate).toLocaleDateString()}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono">
-                      {p.packedPcs.toLocaleString()} / {p.orderPcs.toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono font-semibold text-slate-900">
-                      {p.dispatchedPcs.toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge
-                        variant="outline"
-                        className={
-                          p.trimsDisplay === "In-house"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : p.trimsDisplay === "Ordered"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : "bg-red-50 text-red-700 border-red-200"
-                        }
-                      >
-                        {p.trimsDisplay}
-                      </Badge>
-                    </td>
-                    <td className="py-3 px-3 text-slate-600">{p.blocker || "—"}</td>
-                    <td className="py-3 px-4">
-                      <Badge
-                        variant="outline"
-                        className={
-                          p.statusLabel === "Ready" || p.statusLabel === "Dispatched"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold"
-                            : p.statusLabel === "Blocked"
-                              ? "bg-red-50 text-red-700 border-red-200 font-semibold"
-                              : "bg-amber-50 text-amber-700 border-amber-200 font-semibold"
-                        }
-                      >
-                        {p.statusLabel}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-100 tabular-nums">
+                {plan.map((p) => {
+                  const remainingPcs = Math.max(0, p.orderPcs - p.dispatchedPcs);
+                  return (
+                    <tr key={p.salesOrderId} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{p.soNumber}</td>
+                      <td className="py-2.5 px-3 text-slate-700 font-medium">{p.customerName}</td>
+                      <td className="py-2.5 px-3 text-slate-600">
+                        {new Date(p.dispatchDate).toLocaleDateString()}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono">
+                        {p.packedPcs.toLocaleString()} / {p.orderPcs.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-slate-600">
+                        {remainingPcs.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900">
+                        {p.dispatchedPcs.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge
+                          variant={
+                            p.trimsDisplay === "In-house"
+                              ? "success"
+                              : p.trimsDisplay === "Ordered"
+                                ? "warning"
+                                : "destructive"
+                          }
+                        >
+                          {p.trimsDisplay}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge variant={p.buyerClarityOk ? "success" : "destructive"}>
+                          {p.buyerClarityOk ? "OK" : "Pending"}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-600">{p.blocker || "None"}</td>
+                      <td className="py-2.5 px-3.5">
+                        <Badge
+                          variant={
+                            p.statusLabel === "Ready" || p.statusLabel === "Dispatched"
+                              ? "success"
+                              : p.statusLabel === "Blocked"
+                                ? "destructive"
+                                : "warning"
+                          }
+                        >
+                          {p.statusLabel}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -1,6 +1,5 @@
 import React from "react";
-import { Boxes, Package, Factory, Building2, TrendingUp } from "lucide-react";
-import { Card, CardContent } from "../ui/card";
+import { Boxes, Package, Factory, Building2 } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 import { StockSummary } from "../../types/inventory";
 
@@ -12,12 +11,12 @@ interface InventoryKpiCardsProps {
 export default function InventoryKpiCards({ summary, isLoading }: InventoryKpiCardsProps) {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         {[1, 2, 3, 4].map((i) => (
-          <Card key={i} className="p-4">
-            <Skeleton className="h-4 w-24 mb-2" />
-            <Skeleton className="h-8 w-32" />
-          </Card>
+          <div key={i} className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-card">
+            <Skeleton className="h-3.5 w-24 mb-2" />
+            <Skeleton className="h-7 w-28" />
+          </div>
         ))}
       </div>
     );
@@ -28,100 +27,62 @@ export default function InventoryKpiCards({ summary, isLoading }: InventoryKpiCa
   const activeLots = summary?.activeLotsCount || 0;
   const totalParties = summary?.totalParties || 0;
 
+  const items = [
+    {
+      label: "Total In-Stock Weight",
+      value: `${totalKg.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`,
+      note: "Live warehouse balance",
+      dot: "bg-brand-600",
+      icon: Package,
+    },
+    {
+      label: "Total Bags",
+      value: totalBags.toLocaleString("en-IN"),
+      note: "Available standard bags",
+      dot: "bg-amber-600",
+      icon: Boxes,
+    },
+    {
+      label: "Active Lots",
+      value: activeLots.toLocaleString("en-IN"),
+      note: "Lots with positive balance",
+      dot: "bg-sky-600",
+      icon: Factory,
+    },
+    {
+      label: "Parties & Mills",
+      value: totalParties.toLocaleString("en-IN"),
+      note: "Active suppliers & buyers",
+      dot: "bg-slate-400",
+      icon: Building2,
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      {/* 1. Total Weight */}
-      <Card className="border-l-4 border-l-primary shadow-sm hover:shadow-md card-interactive stagger-1 min-w-0">
-        <CardContent className="p-4 flex items-center justify-between gap-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
-              Total In-Stock Weight
-            </p>
-            <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
-              <span className="text-xl sm:text-2xl font-bold font-heading text-foreground tabular-nums break-words">
-                {totalKg.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-              <span className="text-xs font-semibold text-primary shrink-0">KG</span>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      {items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <div
+            key={item.label}
+            className="rounded-lg border border-slate-200/90 bg-white px-4 py-3.5 shadow-card min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${item.dot}`} />
+                <span className="text-xs font-medium text-slate-500 truncate">
+                  {item.label}
+                </span>
+              </div>
+              <Icon className="h-4 w-4 text-slate-400 shrink-0" strokeWidth={1.75} />
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1 truncate">
-              <TrendingUp className="h-3 w-3 text-emerald-600 shrink-0" />
-              <span>Live warehouse balance</span>
-            </p>
-          </div>
-          <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-            <Package className="h-5 w-5" />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 2. Total Bags */}
-      <Card className="border-l-4 border-l-amber-500 shadow-sm hover:shadow-md card-interactive stagger-2 min-w-0">
-        <CardContent className="p-4 flex items-center justify-between gap-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
-              Total Bags Count
-            </p>
-            <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
-              <span className="text-xl sm:text-2xl font-bold font-heading text-foreground tabular-nums break-words">
-                {totalBags.toLocaleString("en-IN")}
-              </span>
-              <span className="text-xs font-semibold text-amber-600 shrink-0">Bags</span>
+            <div className="mt-1.5 font-display text-lg sm:text-xl font-semibold text-slate-900 tabular-nums">
+              {item.value}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-              Available standard bags
-            </p>
+            <div className="mt-1 text-[11px] text-slate-500 truncate">{item.note}</div>
           </div>
-          <div className="h-10 w-10 shrink-0 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600">
-            <Boxes className="h-5 w-5" />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 3. Active Lots */}
-      <Card className="border-l-4 border-l-blue-500 shadow-sm hover:shadow-md card-interactive stagger-3 min-w-0">
-        <CardContent className="p-4 flex items-center justify-between gap-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
-              Active Lots
-            </p>
-            <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
-              <span className="text-xl sm:text-2xl font-bold font-heading text-foreground tabular-nums break-words">
-                {activeLots}
-              </span>
-              <span className="text-xs font-semibold text-blue-600 shrink-0">Lots</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-              Lots with positive balance
-            </p>
-          </div>
-          <div className="h-10 w-10 shrink-0 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600">
-            <Factory className="h-5 w-5" />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 4. Active Parties / Mills */}
-      <Card className="border-l-4 border-l-purple-500 shadow-sm hover:shadow-md card-interactive stagger-4 min-w-0">
-        <CardContent className="p-4 flex items-center justify-between gap-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
-              Parties & Mills
-            </p>
-            <div className="flex items-baseline gap-1.5 mt-1 min-w-0">
-              <span className="text-xl sm:text-2xl font-bold font-heading text-foreground tabular-nums break-words">
-                {totalParties}
-              </span>
-              <span className="text-xs font-semibold text-purple-600 shrink-0">Active</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-              Suppliers, mills & customers
-            </p>
-          </div>
-          <div className="h-10 w-10 shrink-0 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600">
-            <Building2 className="h-5 w-5" />
-          </div>
-        </CardContent>
-      </Card>
+        );
+      })}
     </div>
   );
 }

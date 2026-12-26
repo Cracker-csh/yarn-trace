@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
@@ -68,9 +68,33 @@ export default function DashboardPage() {
     user?.permissions?.includes("view_inventory") ||
     user?.permissions?.includes("inventory.view");
 
-  // Dashboard View Switcher ("overview" | "delays")
+  // Dashboard View Switcher ("overview" | "delays") synced with ?tab=delays
   const [activeTab, setActiveTab] = useState<"overview" | "delays">("overview");
   const [delayFilter, setDelayFilter] = useState<"ALL" | "LATE" | "AT_RISK" | "ON_TIME">("ALL");
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      if (typeof window !== "undefined") {
+        const param = new URLSearchParams(window.location.search).get("tab");
+        setActiveTab(param === "delays" ? "delays" : "overview");
+      }
+    };
+    const onTabEvent = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail === "delays" || detail === "overview") {
+        setActiveTab(detail);
+      } else {
+        syncFromUrl();
+      }
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener("yarntrace:dashboard-tab", onTabEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("yarntrace:dashboard-tab", onTabEvent);
+    };
+  }, []);
 
   // Toast notification state
   const [toast, setToast] = useState<{
@@ -282,17 +306,20 @@ export default function DashboardPage() {
   const receivedLotsCount = overviewData?.receivedLotsCount ?? 0;
   const issuedKg = overviewData?.issuedKg ?? 0;
   const issuedBags = overviewData?.issuedBags ?? 0;
+  const productionTeamKg = overviewData?.productionTeamKg ?? 0;
+  const consumedKg = overviewData?.consumedKg ?? 0;
   const pendingPOs = overviewData?.pendingPurchaseOrders ?? 0;
   const pendingRequirements = overviewData?.pendingRequirementsCount ?? 0;
+  const finalOutputKg = overviewData?.finalOutputKg ?? 0;
 
   const kpiData = [
     {
       title: "Total Yarn Stock",
       value: `${totalStockKg.toLocaleString("en-IN", {
         minimumFractionDigits: 2,
-        maximumFractionDigits: 4,
+        maximumFractionDigits: 2,
       })} KG`,
-      subtitle: `${totalStockBags.toLocaleString()} bags (${overviewData?.activeLotsCount ?? 0} active lots)`,
+      subtitle: `${totalStockBags.toLocaleString()} bags · ${overviewData?.activeLotsCount ?? 0} active lots`,
       icon: Boxes,
       accentColor: "brand" as const,
       isEmpty: totalStockKg <= 0,
@@ -301,11 +328,11 @@ export default function DashboardPage() {
       title: "Received (Inward)",
       value: `${receivedKg.toLocaleString("en-IN", {
         minimumFractionDigits: 2,
-        maximumFractionDigits: 4,
+        maximumFractionDigits: 2,
       })} KG`,
-      subtitle: `${receivedBags.toLocaleString()} bags (${receivedLotsCount} inward ${
+      subtitle: `${receivedBags.toLocaleString()} bags · ${receivedLotsCount} ${
         receivedLotsCount === 1 ? "receipt" : "receipts"
-      })`,
+      }`,
       icon: ArrowDownLeft,
       accentColor: "emerald" as const,
       isEmpty: receivedKg <= 0,
@@ -314,7 +341,7 @@ export default function DashboardPage() {
       title: "Issued to Floor",
       value: `${issuedKg.toLocaleString("en-IN", {
         minimumFractionDigits: 2,
-        maximumFractionDigits: 4,
+        maximumFractionDigits: 2,
       })} KG`,
       subtitle: `${issuedBags.toLocaleString()} bags issued to production`,
       icon: ArrowUpRight,
@@ -323,40 +350,46 @@ export default function DashboardPage() {
     },
     {
       title: "With Production Teams",
-      value: "0.0000 KG",
-      subtitle: "Stage 1 scope: Not available yet",
+      value: `${productionTeamKg.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} KG`,
+      subtitle: "Allocated balance on floor",
       icon: Factory,
       accentColor: "amber" as const,
-      isEmpty: true,
-      emptyText: "Future phase",
+      isEmpty: productionTeamKg <= 0,
     },
     {
       title: "Consumed in Production",
-      value: "0.0000 KG",
-      subtitle: "Stage 1 scope: Not available yet",
+      value: `${consumedKg.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} KG`,
+      subtitle: "Net production consumption",
       icon: Flame,
       accentColor: "slate" as const,
-      isEmpty: true,
-      emptyText: "Future phase",
+      isEmpty: consumedKg <= 0,
     },
     {
       title: "Pending Purchase Orders",
       value: `${pendingPOs} PO${pendingPOs === 1 ? "" : "s"}`,
-      subtitle: `${pendingRequirements} requirement ${
-        pendingRequirements === 1 ? "item" : "items"
-      } pending`,
+      subtitle: `${pendingRequirements} pending requirement ${
+        pendingRequirements === 1 ? "line" : "lines"
+      }`,
       icon: ShoppingCart,
       accentColor: "amber" as const,
       isEmpty: pendingPOs <= 0,
     },
     {
       title: "Final Output Products",
-      value: "0.0000 KG",
-      subtitle: "Stage 1 scope: Not available yet",
+      value: `${finalOutputKg.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} KG`,
+      subtitle: "Recorded finished output",
       icon: Layers,
       accentColor: "brand" as const,
-      isEmpty: true,
-      emptyText: "Future phase",
+      isEmpty: finalOutputKg <= 0,
     },
   ];
 
@@ -364,18 +397,18 @@ export default function DashboardPage() {
     <AppLayout>
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 animate-in slide-in-from-bottom-5 fade-in duration-200">
+        <div className="fixed bottom-5 right-5 z-50 toast-enter">
           <div
-            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
+            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-md shadow-modal border text-xs font-medium ${
               toast.type === "success"
                 ? "bg-emerald-50 border-emerald-200 text-emerald-900"
                 : "bg-red-50 border-red-200 text-red-900"
             }`}
           >
             {toast.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
             ) : (
-              <XCircle className="h-4 w-4 text-red-600" />
+              <XCircle className="h-4 w-4 text-red-700" />
             )}
             <span>{toast.message}</span>
           </div>
@@ -384,34 +417,38 @@ export default function DashboardPage() {
 
       {/* Page Header */}
       <PageHeader
-        title="Inventory & Production Overview"
-        subtitle="Real-time yarn lot balance, production floor allocations, and end-to-end traceability."
+        title={activeTab === "delays" ? "Management Delay Monitor" : "Plant & Inventory Overview"}
+        subtitle={
+          activeTab === "delays"
+            ? "Schedule health, stuck stages, delay causes, and order value at risk across active Sales Orders."
+            : "Real-time yarn stock ledger, plant schedule status, and recent lot movements."
+        }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 mr-1">
+            <div className="inline-flex rounded-md border border-slate-200 bg-slate-100/80 p-0.5 mr-1">
               <button
                 type="button"
                 onClick={() => setActiveTab("overview")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
                   activeTab === "overview"
-                    ? "bg-white text-slate-900 shadow-sm"
+                    ? "bg-white text-slate-900 shadow-card"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Inventory Overview
+                Overview
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("delays")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-colors ${
                   activeTab === "delays"
-                    ? "bg-white text-slate-900 shadow-sm"
+                    ? "bg-white text-slate-900 shadow-card"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <span>Management — Delays</span>
+                <span>Delays</span>
                 {delaysData && (delaysData.summary.lateCount > 0 || delaysData.summary.atRiskCount > 0) && (
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 tabular-nums">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-mono font-semibold tabular-nums">
                     {delaysData.summary.lateCount + delaysData.summary.atRiskCount}
                   </span>
                 )}
@@ -425,7 +462,7 @@ export default function DashboardPage() {
                 refetchDelays();
               }}
               disabled={isFetching}
-              className="gap-1.5 h-9"
+              className="gap-1.5"
               title="Refresh Dashboard Data"
             >
               <RotateCw
@@ -433,31 +470,31 @@ export default function DashboardPage() {
                   isFetching ? "animate-spin" : ""
                 }`}
               />
-              <span className="hidden sm:inline">Sync</span>
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportManifest}
-              className="gap-1.5 h-9"
+              className="gap-1.5"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
-              <span>Export Manifest</span>
+              <span>Export</span>
             </Button>
             {isReadOnly && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
-                <span>Read-Only Mode</span>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
+                <span>Read-Only</span>
               </div>
             )}
             {canReceiveStock && (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 onClick={() => setIsReceiveModalOpen(true)}
-                className="gap-1.5 h-9"
+                className="gap-1.5"
               >
-                <ArrowRightLeft className="h-3.5 w-3.5 text-brand-600" />
+                <ArrowRightLeft className="h-3.5 w-3.5 text-brand-700" />
                 <span>Receive Inward</span>
               </Button>
             )}
@@ -466,7 +503,7 @@ export default function DashboardPage() {
                 variant="primary"
                 size="sm"
                 onClick={() => setIsOpeningModalOpen(true)}
-                className="gap-1.5 h-9"
+                className="gap-1.5"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>New Yarn Lot</span>
@@ -478,9 +515,9 @@ export default function DashboardPage() {
 
       {/* Error Alert */}
       {isError && (
-        <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900">
+        <div className="mb-5 p-3.5 rounded-lg bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
+            <AlertCircle className="h-4 w-4 text-red-700 shrink-0" />
             <span>
               Failed to load real-time dashboard data:{" "}
               {error instanceof Error ? error.message : "Unknown error"}
@@ -490,7 +527,7 @@ export default function DashboardPage() {
             size="sm"
             variant="outline"
             onClick={() => refetch()}
-            className="h-8 text-xs bg-white text-red-700 hover:bg-red-50 border-red-300 self-start sm:self-auto"
+            className="h-7 text-xs bg-white text-red-700 hover:bg-red-50 border-red-300 self-start sm:self-auto"
           >
             Retry
           </Button>
@@ -499,39 +536,35 @@ export default function DashboardPage() {
 
       {/* Management Delay Alert Strip on Overview */}
       {activeTab === "overview" && delaysData && delaysData.summary.totalActiveOrders > 0 && (
-        <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-              <CalendarClock className="h-4.5 w-4.5 text-amber-600" />
-            </div>
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Plant Schedule Pulse ({delaysData.summary.totalActiveOrders} Active Orders)
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-700 tabular-nums">
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  {delaysData.summary.onTimeCount} On Time
-                </span>
-                <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  {delaysData.summary.atRiskCount} At Risk (&le;5d)
-                </span>
-                <span className="inline-flex items-center gap-1 text-red-700 font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-red-500" />
-                  {delaysData.summary.lateCount} Late (Avg {delaysData.summary.avgDelayDays}d)
-                </span>
-                {delaysData.summary.totalValueAtRisk !== null && (
-                  <span className="text-slate-600">
-                    Value at Risk:{" "}
-                    <strong className="text-slate-900">
-                      {delaysData.summary.totalValueAtRisk.toLocaleString("en-IN", {
-                        maximumFractionDigits: 0,
-                      })}
-                    </strong>
+        <div className="mb-5 rounded-lg border border-slate-200/90 bg-white px-4 py-3 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <CalendarClock className="h-4 w-4 text-slate-500 shrink-0" />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
+              <span className="font-medium text-slate-700">
+                Active Schedule ({delaysData.summary.totalActiveOrders} Orders)
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                {delaysData.summary.onTimeCount} On Time
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-amber-700 font-medium">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
+                {delaysData.summary.atRiskCount} At Risk (&le;5d)
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-red-700 font-medium">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+                {delaysData.summary.lateCount} Late (Avg {delaysData.summary.avgDelayDays}d)
+              </span>
+              {delaysData.summary.totalValueAtRisk !== null && (
+                <span className="text-slate-600">
+                  Value at Risk:{" "}
+                  <span className="font-mono font-semibold text-slate-900">
+                    {delaysData.summary.totalValueAtRisk.toLocaleString("en-IN", {
+                      maximumFractionDigits: 0,
+                    })}
                   </span>
-                )}
-              </div>
+                </span>
+              )}
             </div>
           </div>
           <Button
@@ -540,7 +573,7 @@ export default function DashboardPage() {
             onClick={() => setActiveTab("delays")}
             className="gap-1.5 self-start lg:self-auto"
           >
-            <span>Open Delay Dashboard</span>
+            <span>Inspect Delays</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -697,7 +730,7 @@ export default function DashboardPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-y border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr className="border-y border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-600">
                       <th className="py-2.5 px-4">SO No</th>
                       <th className="py-2.5 px-4">Customer / Buyer PO</th>
                       <th className="py-2.5 px-4">Dispatch Date</th>
@@ -714,33 +747,33 @@ export default function DashboardPage() {
                       .map((row) => (
                         <tr
                           key={row.salesOrderId}
-                          className="hover:bg-slate-50/80 transition-colors"
+                          className="hover:bg-slate-50/90 transition-colors"
                         >
-                          <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                          <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">
                             {row.soNumber}
                           </td>
-                          <td className="py-3 px-4">
-                            <div className="font-semibold text-slate-800">{row.customerName}</div>
+                          <td className="py-2.5 px-4">
+                            <div className="font-medium text-slate-800">{row.customerName}</div>
                             {row.buyerPo && (
                               <div className="text-[11px] text-slate-500 font-mono">
                                 PO: {row.buyerPo}
                               </div>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-slate-600 tabular-nums">
+                          <td className="py-2.5 px-4 text-slate-600 tabular-nums">
                             {new Date(row.dispatchDate).toLocaleDateString("en-IN", {
                               day: "2-digit",
                               month: "short",
                               year: "numeric",
                             })}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-4">
                             <Badge variant="secondary">{row.stuckAtStage}</Badge>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
                             {row.balancePcs.toLocaleString()} / {row.orderPcs.toLocaleString()}
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums">
+                          <td className="py-2.5 px-4 text-right tabular-nums">
                             <Badge
                               variant={
                                 row.delayStatus === "LATE"
@@ -757,15 +790,15 @@ export default function DashboardPage() {
                                   : "OK"}
                             </Badge>
                           </td>
-                          <td className="py-3 px-4 text-slate-600">{row.cause}</td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-2.5 px-4 text-slate-600">{row.cause}</td>
+                          <td className="py-2.5 px-4 text-right">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => router.push(`/orders/${row.salesOrderId}`)}
                               className="h-7 px-2 text-xs text-brand-700 hover:text-brand-800"
                             >
-                              <span>Inspect SO</span>
+                              <span>Inspect</span>
                               <ExternalLink className="h-3 w-3 ml-1" />
                             </Button>
                           </td>
@@ -790,16 +823,16 @@ export default function DashboardPage() {
       ) : (
       <>
       {/* 7 Core KPI Dimension Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {isLoading ? (
           Array.from({ length: 7 }).map((_, idx) => (
             <div
               key={idx}
-              className="rounded-lg border border-slate-200 bg-white p-5 shadow-card space-y-3"
+              className="rounded-lg border border-slate-200 bg-white p-4 shadow-card space-y-2.5"
             >
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-7 w-36" />
-              <Skeleton className="h-3 w-48" />
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-3 w-40" />
             </div>
           ))
         ) : (
@@ -812,73 +845,69 @@ export default function DashboardPage() {
               icon={kpi.icon}
               accentColor={kpi.accentColor}
               isEmpty={kpi.isEmpty}
-              emptyText={kpi.emptyText}
             />
           ))
         )}
       </div>
 
       {/* Main Split Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column: Live Lot Traceability & Production Batches Table */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-5">
           <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3">
               <div>
-                <CardTitle>Live Lot Traceability & Batches</CardTitle>
+                <CardTitle>Active Yarn Lots</CardTitle>
                 <CardDescription>
-                  Active spinning lots, warehouse balances, and latest movements
+                  Warehouse balances, supplier lots, and latest movements
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
-                <Badge variant="brand" className="gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand-500 animate-pulse" />
-                  Live Sync
-                </Badge>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => router.push("/traceability")}
-                  className="text-xs text-brand-600 hover:text-brand-700 gap-1 h-7 px-2"
+                  className="text-xs text-brand-700 hover:text-brand-800 gap-1 h-7 px-2"
                 >
                   <span>Trace All</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-0">
               {isLoading ? (
-                <div className="space-y-3 py-2">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
+                <div className="p-4 space-y-2.5">
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
                 </div>
               ) : overviewData?.liveLots && overviewData.liveLots.length > 0 ? (
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full min-w-[650px] text-xs text-left">
-                    <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase tracking-wider text-[10px]">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-xs text-left border-collapse">
+                    <thead className="bg-slate-50/90 text-slate-600 font-semibold border-b border-slate-200 text-[11px]">
                       <tr>
-                        <th className="py-3 px-3.5">Lot Number</th>
-                        <th className="py-3 px-3">Yarn Count</th>
-                        <th className="py-3 px-3">Party / Mill</th>
-                        <th className="py-3 px-3 text-right">Available Balance</th>
-                        <th className="py-3 px-3 text-center">Status</th>
-                        <th className="py-3 px-3 text-right">Last Movement</th>
-                        <th className="py-3 px-3 text-center">Trace</th>
+                        <th className="py-2.5 px-3.5">Lot Number</th>
+                        <th className="py-2.5 px-3">Yarn Count</th>
+                        <th className="py-2.5 px-3">Party / Mill</th>
+                        <th className="py-2.5 px-3 text-right">Available Balance</th>
+                        <th className="py-2.5 px-3 text-center">Status</th>
+                        <th className="py-2.5 px-3 text-right">Last Movement</th>
+                        <th className="py-2.5 px-3 text-center">Trace</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700 bg-white">
+                    <tbody className="divide-y divide-slate-100 text-slate-700 bg-white">
                       {overviewData.liveLots.map((lot) => {
                         const isZero = lot.currentWeightKg <= 0.0001;
                         return (
                           <tr
                             key={lot.id}
-                            className={`hover:bg-slate-50/80 transition-colors ${
+                            className={`hover:bg-slate-50/90 transition-colors ${
                               isZero ? "opacity-60 bg-slate-50/40" : ""
                             }`}
                           >
-                            <td className="py-3 px-3.5 font-mono font-bold text-slate-900">
-                              <span
+                            <td className="py-2.5 px-3.5 font-mono font-medium text-slate-900">
+                              <button
+                                type="button"
                                 onClick={() =>
                                   router.push(
                                     `/traceability?lot=${encodeURIComponent(
@@ -886,20 +915,20 @@ export default function DashboardPage() {
                                     )}`
                                   )
                                 }
-                                className="hover:text-brand-600 cursor-pointer underline decoration-slate-300 hover:decoration-brand-600 underline-offset-2"
+                                className="hover:text-brand-700 underline decoration-slate-300 hover:decoration-brand-600 underline-offset-2 text-left"
                                 title="Trace Lot Genealogy"
                               >
                                 {lot.lotNumber}
-                              </span>
+                              </button>
                             </td>
-                            <td className="py-3 px-3 font-semibold text-slate-800">
+                            <td className="py-2.5 px-3 font-medium text-slate-800">
                               {lot.count}
                             </td>
-                            <td className="py-3 px-3 text-slate-600 truncate max-w-[140px]">
+                            <td className="py-2.5 px-3 text-slate-600 truncate max-w-[150px]">
                               {lot.party ? (
                                 <span>
                                   {lot.party.name}{" "}
-                                  <span className="text-[10px] text-slate-400 font-mono">
+                                  <span className="text-[11px] text-slate-400 font-mono">
                                     ({lot.party.code})
                                   </span>
                                 </span>
@@ -907,12 +936,12 @@ export default function DashboardPage() {
                                 <span className="text-slate-400">—</span>
                               )}
                             </td>
-                            <td className="py-3 px-3 text-right tabular-nums">
+                            <td className="py-2.5 px-3 text-right tabular-nums">
                               <span
-                                className={`font-mono font-bold ${
+                                className={`font-mono font-semibold ${
                                   isZero
                                     ? "text-slate-400"
-                                    : "text-brand-700"
+                                    : "text-slate-900"
                                 }`}
                               >
                                 {lot.currentWeightKg.toFixed(2)} KG
@@ -921,7 +950,7 @@ export default function DashboardPage() {
                                 ({lot.currentBags} bags)
                               </span>
                             </td>
-                            <td className="py-3 px-3 text-center">
+                            <td className="py-2.5 px-3 text-center">
                               <Badge
                                 variant={
                                   lot.status === "APPROVED"
@@ -930,13 +959,12 @@ export default function DashboardPage() {
                                     ? "secondary"
                                     : "outline"
                                 }
-                                className="text-[10px]"
                               >
                                 {lot.status}
                               </Badge>
                             </td>
-                            <td className="py-3 px-3 text-right text-[11px] text-slate-500">
-                              <span className="font-semibold text-slate-700">
+                            <td className="py-2.5 px-3 text-right text-[11px] text-slate-500 tabular-nums">
+                              <span className="font-medium text-slate-700">
                                 {lot.lastMovementType}
                               </span>
                               <div className="text-[10px] text-slate-400">
@@ -949,8 +977,9 @@ export default function DashboardPage() {
                                 })}
                               </div>
                             </td>
-                            <td className="py-3 px-3 text-center">
+                            <td className="py-2.5 px-3 text-center">
                               <button
+                                type="button"
                                 onClick={() =>
                                   router.push(
                                     `/traceability?lot=${encodeURIComponent(
@@ -958,7 +987,7 @@ export default function DashboardPage() {
                                     )}`
                                   )
                                 }
-                                className="p-1.5 rounded-md hover:bg-slate-100 text-brand-600 hover:text-brand-700 transition-colors"
+                                className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-brand-700 transition-colors"
                                 title="Open Traceability Engine"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
@@ -971,33 +1000,35 @@ export default function DashboardPage() {
                   </table>
                 </div>
               ) : (
-                <EmptyState
-                  title="No active yarn lots in warehouse yet"
-                  description="Once inward yarn lots are registered and received, real-time balances and movement tracking will appear here."
-                  icon={Boxes}
-                  actionLabel={canReceiveStock ? "+ Register Inward Lot" : undefined}
-                  onAction={canReceiveStock ? () => setIsReceiveModalOpen(true) : undefined}
-                />
+                <div className="p-4">
+                  <EmptyState
+                    title="No active yarn lots in warehouse yet"
+                    description="Once inward yarn lots are registered and received, real-time balances and movement tracking will appear here."
+                    icon={Boxes}
+                    actionLabel={canReceiveStock ? "Register Inward Lot" : undefined}
+                    onAction={canReceiveStock ? () => setIsReceiveModalOpen(true) : undefined}
+                  />
+                </div>
               )}
             </CardContent>
           </Card>
         </div>
 
         {/* Right Column: Quick Floor Actions & Audit Stream */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-5">
           {/* Quick Production Actions */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle>Quick Floor Actions</CardTitle>
+              <CardTitle>Floor Shortcuts</CardTitle>
               <CardDescription>
-                High-frequency operational shortcuts
+                Common warehouse &amp; plant actions
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2.5">
+            <CardContent className="p-0 divide-y divide-slate-100">
               {isReadOnly ? (
-                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 text-center">
+                <div className="p-4 text-center">
                   <ShieldCheck className="h-5 w-5 text-amber-600 mx-auto mb-1.5" />
-                  <p className="text-xs font-bold text-slate-800">Read-Only Oversight</p>
+                  <p className="text-xs font-semibold text-slate-800">Read-Only Oversight</p>
                   <p className="text-[11px] text-slate-500 mt-1">
                     Stock reception, baseline additions, and floor allocations are restricted for viewer accounts.
                   </p>
@@ -1006,98 +1037,86 @@ export default function DashboardPage() {
                 <>
                   {canReceiveStock && (
                     <button
+                      type="button"
                       onClick={() => setIsReceiveModalOpen(true)}
-                      className="flex w-full items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-emerald-50/60 hover:border-emerald-200 text-left transition-all group"
+                      className="flex w-full items-center justify-between px-4 py-2.5 hover:bg-slate-50 text-left transition-colors group"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition-colors shadow-sm">
-                          <ArrowDownLeft className="h-4 w-4 stroke-[2.5]" />
-                        </div>
+                      <div className="flex items-center gap-2.5">
+                        <ArrowDownLeft className="h-4 w-4 text-emerald-700 shrink-0" />
                         <div>
-                          <p className="text-xs font-bold text-slate-800">
+                          <p className="text-xs font-medium text-slate-900">
                             Inward Lot Reception
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            Record gate inward Challan
+                            Record gate inward challan
                           </p>
                         </div>
                       </div>
-                      <Badge variant="secondary" className="text-[10px] font-semibold">
-                        Receive
-                      </Badge>
+                      <span className="text-[11px] font-medium text-slate-500 group-hover:text-slate-900">Receive</span>
                     </button>
                   )}
 
                   {canAllocateToFloor && (
                     <button
+                      type="button"
                       onClick={() => setIsIssueModalOpen(true)}
-                      className="flex w-full items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-amber-50/60 hover:border-amber-200 text-left transition-all group"
+                      className="flex w-full items-center justify-between px-4 py-2.5 hover:bg-slate-50 text-left transition-colors group"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-amber-600 group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600 transition-colors shadow-sm">
-                          <ArrowUpRight className="h-4 w-4 stroke-[2.5]" />
-                        </div>
+                      <div className="flex items-center gap-2.5">
+                        <ArrowUpRight className="h-4 w-4 text-amber-700 shrink-0" />
                         <div>
-                          <p className="text-xs font-bold text-slate-800">
-                            Issue to Production Team
+                          <p className="text-xs font-medium text-slate-900">
+                            Issue to Production
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            Stock Head handoff slip
+                            SO-linked handoff with 103% rule
                           </p>
                         </div>
                       </div>
-                      <Badge variant="secondary" className="text-[10px] font-semibold">
-                        Issue
-                      </Badge>
+                      <span className="text-[11px] font-medium text-slate-500 group-hover:text-slate-900">Issue</span>
                     </button>
                   )}
 
                   {canAddOpeningStock && (
                     <button
+                      type="button"
                       onClick={() => setIsOpeningModalOpen(true)}
-                      className="flex w-full items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-orange-50/60 hover:border-orange-200 text-left transition-all group"
+                      className="flex w-full items-center justify-between px-4 py-2.5 hover:bg-slate-50 text-left transition-colors group"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-orange-600 group-hover:bg-orange-600 group-hover:text-white group-hover:border-orange-600 transition-colors shadow-sm">
-                          <Plus className="h-4 w-4 stroke-[2.5]" />
-                        </div>
+                      <div className="flex items-center gap-2.5">
+                        <Plus className="h-4 w-4 text-brand-700 shrink-0" />
                         <div>
-                          <p className="text-xs font-bold text-slate-800">
+                          <p className="text-xs font-medium text-slate-900">
                             Add Opening Stock
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            Record baseline inventory
+                            Record baseline warehouse stock
                           </p>
                         </div>
                       </div>
-                      <Badge variant="secondary" className="text-[10px] font-semibold">
-                        Opening
-                      </Badge>
+                      <span className="text-[11px] font-medium text-slate-500 group-hover:text-slate-900">Opening</span>
                     </button>
                   )}
                 </>
               )}
 
               <button
+                type="button"
                 onClick={() => router.push("/inventory")}
-                className="flex w-full items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-100 hover:border-slate-300 text-left transition-all group"
+                className="flex w-full items-center justify-between px-4 py-2.5 hover:bg-slate-50 text-left transition-colors group"
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 group-hover:bg-slate-700 group-hover:text-white transition-colors shadow-sm">
-                    <QrCode className="h-4 w-4" />
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <QrCode className="h-4 w-4 text-slate-500 shrink-0" />
                   <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Inventory Ledger View
+                    <p className="text-xs font-medium text-slate-900">
+                      Inventory Ledger
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Explore lot-wise ledgers
+                      Lot-wise &amp; count-wise balances
                     </p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="text-[10px] font-semibold">
-                  Ledger
-                </Badge>
+                <span className="text-[11px] font-medium text-slate-500 group-hover:text-slate-900">Open</span>
               </button>
             </CardContent>
           </Card>
@@ -1106,49 +1125,49 @@ export default function DashboardPage() {
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle>Traceability Audit Stream</CardTitle>
+                <CardTitle>Recent Movements</CardTitle>
                 <Clock className="h-4 w-4 text-slate-400" />
               </div>
               <CardDescription>
-                Immutable record of inventory mutations
+                Latest immutable ledger entries
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-0">
               {isLoading ? (
-                <div className="space-y-3 py-2">
+                <div className="p-4 space-y-2.5">
                   <Skeleton className="h-8 w-full" />
                   <Skeleton className="h-8 w-full" />
                   <Skeleton className="h-8 w-full" />
                 </div>
               ) : overviewData?.recentMovements &&
                 overviewData.recentMovements.length > 0 ? (
-                <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                <div className="divide-y divide-slate-100 max-h-[380px] overflow-y-auto">
                   {overviewData.recentMovements.map((tx) => {
                     const badgeStyles: Record<string, string> = {
-                      OPENING: "bg-orange-50 text-orange-700 border-orange-200",
-                      RECEIVED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-                      ISSUED: "bg-amber-50 text-amber-700 border-amber-200",
-                      RETURN: "bg-blue-50 text-blue-700 border-blue-200",
-                      RETURNED: "bg-blue-50 text-blue-700 border-blue-200",
-                      RETIRED: "bg-red-50 text-red-700 border-red-200",
-                      SOLD: "bg-purple-50 text-purple-700 border-purple-200",
+                      OPENING: "bg-slate-100 text-slate-700 border-slate-200",
+                      RECEIVED: "bg-emerald-50 text-emerald-800 border-emerald-200",
+                      ISSUED: "bg-amber-50 text-amber-800 border-amber-200",
+                      RETURN: "bg-sky-50 text-sky-800 border-sky-200",
+                      RETURNED: "bg-sky-50 text-sky-800 border-sky-200",
+                      RETIRED: "bg-red-50 text-red-800 border-red-200",
+                      SOLD: "bg-brand-50 text-brand-800 border-brand-200",
                       CORRECTION: "bg-slate-100 text-slate-700 border-slate-200",
                     };
 
                     return (
                       <div
                         key={tx.id}
-                        className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-sm transition-all text-xs"
+                        className="px-4 py-2.5 hover:bg-slate-50/70 transition-colors text-xs"
                       >
                         <div className="flex items-center justify-between">
                           <span
-                            className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${
-                              badgeStyles[tx.type] || "bg-slate-100 text-slate-700"
+                            className={`px-1.5 py-0.5 rounded font-medium text-[10px] border ${
+                              badgeStyles[tx.type] || "bg-slate-100 text-slate-700 border-slate-200"
                             }`}
                           >
                             {tx.type}
                           </span>
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="text-[10px] font-mono text-slate-400 tabular-nums">
                             {new Date(tx.transactionDate).toLocaleDateString(
                               "en-IN",
                               {
@@ -1158,20 +1177,20 @@ export default function DashboardPage() {
                             )}
                           </span>
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between">
-                          <span className="font-mono font-bold text-slate-800">
+                        <div className="mt-1 flex items-center justify-between tabular-nums">
+                          <span className="font-mono font-medium text-slate-900">
                             {tx.lotNumber}
                           </span>
-                          <span className="font-mono font-bold text-slate-900">
+                          <span className="font-mono font-semibold text-slate-900">
                             {tx.kilos.toFixed(2)} KG
                           </span>
                         </div>
                         <div className="mt-0.5 flex items-center justify-between text-[11px] text-slate-500">
-                          <span className="truncate max-w-[140px]">
-                            {tx.yarnCount} {tx.partyName ? `• ${tx.partyName}` : ""}
+                          <span className="truncate max-w-[150px]">
+                            {tx.yarnCount} {tx.partyName ? `· ${tx.partyName}` : ""}
                           </span>
                           <span className="text-[10px] text-slate-400">
-                            By {tx.createdByName}
+                            {tx.createdByName}
                           </span>
                         </div>
                       </div>
@@ -1179,14 +1198,13 @@ export default function DashboardPage() {
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-6 text-center">
-                  <ShieldCheck className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                  <p className="text-xs font-semibold text-slate-700">
+                <div className="p-6 text-center">
+                  <ShieldCheck className="h-7 w-7 mx-auto text-slate-300 mb-2" />
+                  <p className="text-xs font-medium text-slate-700">
                     Audit Ledger Active
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    All inventory mutations, receipts, and issuances will be
-                    automatically logged here in real-time.
+                    Inventory mutations, receipts, and issuances will appear here.
                   </p>
                 </div>
               )}
