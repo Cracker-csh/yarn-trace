@@ -85,7 +85,7 @@ export default function PurchaseOrdersPage() {
       const res = await apiClient.get("/parties");
       return res.data.data;
     },
-    staleTime: 60_000,
+    staleTime: 180_000,
   });
 
   // ---------------------------------------------------------------------------
@@ -124,7 +124,7 @@ export default function PurchaseOrdersPage() {
       };
     },
     placeholderData: keepPreviousData,
-    staleTime: 30_000,
+    staleTime: 180_000,
     refetchOnWindowFocus: false,
   });
 

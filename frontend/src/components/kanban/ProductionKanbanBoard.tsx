@@ -152,7 +152,7 @@ export default function ProductionKanbanBoard({
       const res = await apiClient.get("/production/orders?limit=100");
       return res.data.data;
     },
-    staleTime: 30_000,
+    staleTime: 180_000,
   });
 
   const orders: ProductionOrder[] = Array.isArray(ordersResponse)
@@ -166,7 +166,7 @@ export default function ProductionKanbanBoard({
       const res = await apiClient.get("/parties");
       return res.data.data || [];
     },
-    staleTime: 60_000,
+    staleTime: 180_000,
   });
 
   // ---------------------------------------------------------------------------

@@ -363,7 +363,7 @@ export class PurchaseOrdersService {
           summary,
         };
       },
-      30,
+      300,
     );
   }
 
@@ -518,7 +518,7 @@ export class PurchaseOrdersService {
           requirements: computedReqs,
         };
       },
-      30,
+      300,
     );
   }
 

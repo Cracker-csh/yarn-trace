@@ -81,7 +81,7 @@ export default function AuditLogsPage() {
       const res = await apiClient.get(`/audit-logs?${params.toString()}`);
       return res.data;
     },
-    staleTime: 15_000,
+    staleTime: 180_000,
   });
 
   const logs = logsResponse?.data || [];

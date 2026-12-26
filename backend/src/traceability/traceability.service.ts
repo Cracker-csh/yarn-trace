@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AppCacheService } from '../common/cache/app-cache.service';
 import { TransactionType, LotStatus } from '@prisma/client';
 
 export interface TraceSummary {
@@ -64,9 +65,12 @@ export interface TimelineNode {
 export class TraceabilityService {
   private forwardCache = new Map<string, { timestamp: number; data: any }>();
   private backwardCache = new Map<string, { timestamp: number; data: any }>();
-  private readonly CACHE_TTL_MS = 30000; // 30s TTL
+  private readonly CACHE_TTL_MS = 300_000; // 5m TTL
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cacheService?: AppCacheService,
+  ) {}
 
   public invalidateCache(key?: string) {
     if (key) {
@@ -77,6 +81,7 @@ export class TraceabilityService {
       this.forwardCache.clear();
       this.backwardCache.clear();
     }
+    this.cacheService?.delPattern(/^traceability:/);
   }
 
   // ===========================================================================
@@ -1288,29 +1293,40 @@ export class TraceabilityService {
   // ===========================================================================
 
   async getActiveLots(limit = 10) {
-    const lots = await this.prisma.lot.findMany({
-      where: {
-        currentWeightKg: { gt: 0 },
-      },
-      take: limit,
-      orderBy: [{ updatedAt: 'desc' }, { receivedDate: 'desc' }],
-      include: {
-        supplier: { select: { id: true, name: true, code: true } },
-        yarn: { select: { id: true, name: true, yarnCount: true, code: true } },
-      },
-    });
-
-    if (lots.length === 0) {
-      // If no lots have positive balance, fetch most recent lots
-      const fallbackLots = await this.prisma.lot.findMany({
+    const fetchActive = async () => {
+      const lots = await this.prisma.lot.findMany({
+        where: {
+          currentWeightKg: { gt: 0 },
+        },
         take: limit,
-        orderBy: { receivedDate: 'desc' },
+        orderBy: [{ updatedAt: 'desc' }, { receivedDate: 'desc' }],
         include: {
           supplier: { select: { id: true, name: true, code: true } },
           yarn: { select: { id: true, name: true, yarnCount: true, code: true } },
         },
       });
-      return fallbackLots.map((l) => ({
+
+      if (lots.length === 0) {
+        const fallbackLots = await this.prisma.lot.findMany({
+          take: limit,
+          orderBy: { receivedDate: 'desc' },
+          include: {
+            supplier: { select: { id: true, name: true, code: true } },
+            yarn: { select: { id: true, name: true, yarnCount: true, code: true } },
+          },
+        });
+        return fallbackLots.map((l) => ({
+          id: l.id,
+          lotNumber: l.lotNumber,
+          yarnCount: l.yarnCount || l.yarn?.yarnCount || '—',
+          currentWeightKg: Number(l.currentWeightKg),
+          currentBags: l.currentBags,
+          supplierName: l.supplier?.name || '—',
+          status: l.status,
+        }));
+      }
+
+      return lots.map((l) => ({
         id: l.id,
         lotNumber: l.lotNumber,
         yarnCount: l.yarnCount || l.yarn?.yarnCount || '—',
@@ -1319,17 +1335,11 @@ export class TraceabilityService {
         supplierName: l.supplier?.name || '—',
         status: l.status,
       }));
-    }
+    };
 
-    return lots.map((l) => ({
-      id: l.id,
-      lotNumber: l.lotNumber,
-      yarnCount: l.yarnCount || l.yarn?.yarnCount || '—',
-      currentWeightKg: Number(l.currentWeightKg),
-      currentBags: l.currentBags,
-      supplierName: l.supplier?.name || '—',
-      status: l.status,
-    }));
+    return this.cacheService
+      ? this.cacheService.getOrSet(`traceability:active-lots:${limit}`, fetchActive, 300)
+      : fetchActive();
   }
 
   // ===========================================================================

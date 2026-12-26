@@ -89,7 +89,7 @@ export default function ReportsPage() {
       const res = await apiClient.get("/reports/kpi-summary");
       return res.data.data;
     },
-    staleTime: 30_000,
+    staleTime: 180_000,
   });
 
   const { data: parties = [] } = useQuery<Party[]>({
@@ -98,7 +98,7 @@ export default function ReportsPage() {
       const res = await apiClient.get("/parties");
       return res.data.data?.items || res.data.data || [];
     },
-    staleTime: 60_000,
+    staleTime: 180_000,
   });
 
   const { data: teams = [] } = useQuery<Team[]>({
@@ -107,7 +107,7 @@ export default function ReportsPage() {
       const res = await apiClient.get("/production/teams");
       return res.data.data?.items || res.data.data || [];
     },
-    staleTime: 60_000,
+    staleTime: 180_000,
   });
 
   // Generic Excel Download Handler

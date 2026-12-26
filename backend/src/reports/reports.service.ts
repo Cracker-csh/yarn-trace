@@ -81,7 +81,7 @@ export class ReportsService {
           withProductionTeamsKg: '0.0000',
         };
       },
-      30,
+      300,
     );
   }
 

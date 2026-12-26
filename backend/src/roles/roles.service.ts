@@ -41,7 +41,7 @@ export class RolesService {
           orderBy: { name: 'asc' },
         });
       },
-      120,
+      300,
     );
   }
 

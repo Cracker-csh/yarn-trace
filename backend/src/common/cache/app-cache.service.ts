@@ -1,20 +1,33 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+interface CacheEntry {
+  value: any;
+  freshUntil: number;
+  staleUntil: number;
+}
+
 @Injectable()
 export class AppCacheService {
   private readonly logger = new Logger(AppCacheService.name);
-  private readonly store = new Map<string, { value: any; expiresAt: number }>();
+  private readonly store = new Map<string, CacheEntry>();
   private readonly inFlight = new Map<string, Promise<any>>();
+  private invalidationListeners: Array<(pattern: string | RegExp) => void> = [];
+
+  onInvalidate(listener: (pattern: string | RegExp) => void): void {
+    this.invalidationListeners.push(listener);
+  }
 
   /**
-   * Retrieve cached value if not expired
+   * Retrieve cached value if within fresh window (or optional stale window).
    */
   get<T>(key: string): T | null {
     const item = this.store.get(key);
     if (!item) return null;
 
-    if (Date.now() > item.expiresAt) {
-      this.store.delete(key);
+    if (Date.now() > item.freshUntil) {
+      if (Date.now() > item.staleUntil) {
+        this.store.delete(key);
+      }
       return null;
     }
 
@@ -22,11 +35,20 @@ export class AppCacheService {
   }
 
   /**
-   * Store value in cache with TTL in seconds
+   * Store value in cache with fresh TTL (seconds) and background SWR stale window.
    */
-  set<T>(key: string, value: T, ttlSeconds: number = 30): void {
-    const expiresAt = Date.now() + ttlSeconds * 1000;
-    this.store.set(key, { value, expiresAt });
+  set<T>(
+    key: string,
+    value: T,
+    ttlSeconds: number = 300,
+    staleTtlSeconds: number = Math.max(ttlSeconds * 6, 3600),
+  ): void {
+    const now = Date.now();
+    this.store.set(key, {
+      value,
+      freshUntil: now + ttlSeconds * 1000,
+      staleUntil: now + (ttlSeconds + staleTtlSeconds) * 1000,
+    });
   }
 
   /**
@@ -46,6 +68,13 @@ export class AppCacheService {
         this.store.delete(key);
       }
     }
+    for (const listener of this.invalidationListeners) {
+      try {
+        listener(pattern);
+      } catch {
+        // Ignore listener errors so mutations never fail
+      }
+    }
   }
 
   /**
@@ -56,17 +85,45 @@ export class AppCacheService {
   }
 
   /**
-   * Transparent cache-aside helper with in-flight request coalescing:
-   * deduplicates concurrent cold fetches for the same key.
+   * Stale-While-Revalidate cache-aside helper with in-flight request coalescing.
+   * Serves cached value immediately within fresh+stale window, refreshing in the
+   * background when past freshUntil so users never stall on remote DB latency.
    */
   async getOrSet<T>(
     key: string,
     fetchFn: () => Promise<T>,
-    ttlSeconds: number = 30,
+    ttlSeconds: number = 300,
+    staleTtlSeconds: number = Math.max(ttlSeconds * 6, 3600),
   ): Promise<T> {
-    const cached = this.get<T>(key);
-    if (cached !== null) {
-      return cached;
+    const item = this.store.get(key);
+    const now = Date.now();
+
+    if (item && now <= item.freshUntil) {
+      return item.value as T;
+    }
+
+    if (item && now <= item.staleUntil) {
+      // Serve stale value immediately and refresh asynchronously in background
+      if (!this.inFlight.has(key)) {
+        const bgPromise = (async () => {
+          try {
+            const fresh = await fetchFn();
+            this.set(key, fresh, ttlSeconds, staleTtlSeconds);
+            return fresh;
+          } catch (err) {
+            this.logger.debug(`Background SWR refresh skipped for "${key}": ${(err as Error)?.message}`);
+            return item.value;
+          } finally {
+            this.inFlight.delete(key);
+          }
+        })();
+        this.inFlight.set(key, bgPromise);
+      }
+      return item.value as T;
+    }
+
+    if (item && now > item.staleUntil) {
+      this.store.delete(key);
     }
 
     const pending = this.inFlight.get(key);
@@ -77,7 +134,7 @@ export class AppCacheService {
     const promise = (async () => {
       try {
         const fresh = await fetchFn();
-        this.set(key, fresh, ttlSeconds);
+        this.set(key, fresh, ttlSeconds, staleTtlSeconds);
         return fresh;
       } finally {
         this.inFlight.delete(key);

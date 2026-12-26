@@ -400,7 +400,7 @@ export class ProductsService {
           summary,
         };
       },
-      30,
+      300,
     );
   }
 
@@ -565,7 +565,7 @@ export class ProductsService {
       availableKg: Number(availableKg.toFixed(4)),
     };
   },
-  30,
+  300,
 );
   }
 
@@ -620,7 +620,7 @@ export class ProductsService {
           };
         });
       },
-      30,
+      300,
     );
   }
 

@@ -1,25 +1,183 @@
 import { Injectable, OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductionFlowService } from '../production-flow/production-flow.service';
 import { AppCacheService } from '../common/cache/app-cache.service';
+import { OrdersService } from '../orders/orders.service';
+import { PreparatoryService } from '../preparatory/preparatory.service';
+import { LoomPlanService } from '../loom-plan/loom-plan.service';
+import { DispatchService } from '../dispatch/dispatch.service';
+import { InventoryService } from '../inventory/inventory.service';
+import { DashboardService } from '../dashboard/dashboard.service';
+import { PartiesService } from '../parties/parties.service';
+import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.service';
+import { ReportsService } from '../reports/reports.service';
+import { RolesService } from '../roles/roles.service';
+import { UsersService } from '../users/users.service';
+import { StagesService } from '../stages/stages.service';
+import { ProductionService } from '../production/production.service';
+import { ProductsService } from '../products/products.service';
+import { TraceabilityService } from '../traceability/traceability.service';
+import { AuditService } from '../audit/audit.service';
 import { POStatus, PlantOrderStatus, PlantStageType } from '@prisma/client';
 import * as XLSX from 'xlsx-js-style';
 
 @Injectable()
 export class PlantRollupService implements OnApplicationBootstrap {
+  private warmupRunning = false;
+  private rewarmTimer: NodeJS.Timeout | null = null;
+  private pendingWarmPrefixes = new Set<string>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly productionFlowService: ProductionFlowService,
     @Optional() private readonly cacheService?: AppCacheService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
+  private isWarmupDisabled(): boolean {
+    return Boolean(process.env.JEST_WORKER_ID || process.env.NODE_ENV === 'test');
+  }
+
+  private resolve<T>(token: any): T | null {
+    if (!this.moduleRef) return null;
+    try {
+      return this.moduleRef.get(token, { strict: false }) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  private async runWarmTasks(tasks: Array<() => Promise<unknown>>) {
+    if (this.warmupRunning || this.isWarmupDisabled()) return;
+    this.warmupRunning = true;
+    try {
+      for (const task of tasks) {
+        try {
+          await task();
+        } catch {
+          // Best-effort warmup; never fail application boot or requests
+        }
+        await new Promise((r) => setTimeout(r, 80));
+      }
+    } finally {
+      this.warmupRunning = false;
+    }
+  }
+
   onApplicationBootstrap() {
-    if (process.env.JEST_WORKER_ID || process.env.NODE_ENV === 'test') return;
-    // Sequential non-blocking warmup so initial page visits hit warm caches without pooler burst
-    setTimeout(async () => {
-      await this.productionFlowService.getProductionFlow().catch(() => {});
-      await this.getNetToProcure().catch(() => {});
-    }, 1500);
+    if (this.isWarmupDisabled()) return;
+
+    // Re-warm affected core read caches asynchronously after mutations invalidate them
+    this.cacheService?.onInvalidate((pattern) => {
+      if (this.isWarmupDisabled()) return;
+      const src = typeof pattern === 'string' ? pattern : pattern.source;
+      if (src.includes('flow')) this.pendingWarmPrefixes.add('flow');
+      if (src.includes('orders')) this.pendingWarmPrefixes.add('orders');
+      if (src.includes('dashboard')) this.pendingWarmPrefixes.add('dashboard');
+      if (src.includes('inventory')) this.pendingWarmPrefixes.add('inventory');
+      if (src.includes('preparatory')) this.pendingWarmPrefixes.add('preparatory');
+      if (src.includes('loom-plan')) this.pendingWarmPrefixes.add('loom-plan');
+      if (src.includes('dispatch')) this.pendingWarmPrefixes.add('dispatch');
+      if (src.includes('plant-rollup')) this.pendingWarmPrefixes.add('plant-rollup');
+
+      if (this.pendingWarmPrefixes.size === 0) return;
+      if (this.rewarmTimer) clearTimeout(this.rewarmTimer);
+      this.rewarmTimer = setTimeout(() => {
+        const targets = new Set(this.pendingWarmPrefixes);
+        this.pendingWarmPrefixes.clear();
+        const tasks: Array<() => Promise<unknown>> = [];
+
+        if (targets.has('flow')) tasks.push(() => this.productionFlowService.getProductionFlow());
+        if (targets.has('orders')) {
+          const s = this.resolve<OrdersService>(OrdersService);
+          if (s) tasks.push(() => s.findAll({}));
+        }
+        if (targets.has('preparatory')) {
+          const s = this.resolve<PreparatoryService>(PreparatoryService);
+          if (s) tasks.push(() => s.findAll({}));
+        }
+        if (targets.has('loom-plan')) {
+          const s = this.resolve<LoomPlanService>(LoomPlanService);
+          if (s) tasks.push(() => s.findAll({}));
+        }
+        if (targets.has('dispatch')) {
+          const s = this.resolve<DispatchService>(DispatchService);
+          if (s) tasks.push(() => s.getDispatchPlan({}), () => s.listTrims({}));
+        }
+        if (targets.has('inventory')) {
+          const s = this.resolve<InventoryService>(InventoryService);
+          if (s) tasks.push(() => s.getStockSummary(), () => s.getLots({}), () => s.getPoRequirements());
+        }
+        if (targets.has('dashboard')) {
+          const s = this.resolve<DashboardService>(DashboardService);
+          if (s) tasks.push(() => s.getOverview());
+        }
+        if (targets.has('plant-rollup')) {
+          tasks.push(() => this.getNetToProcure(), () => this.getDprReport());
+        }
+
+        void this.runWarmTasks(tasks);
+      }, 650);
+    });
+
+    // Sequential non-blocking warmup so every screen opens in ~5ms without pooler burst
+    setTimeout(() => {
+      const orders = this.resolve<OrdersService>(OrdersService);
+      const preparatory = this.resolve<PreparatoryService>(PreparatoryService);
+      const loomPlan = this.resolve<LoomPlanService>(LoomPlanService);
+      const dispatch = this.resolve<DispatchService>(DispatchService);
+      const inventory = this.resolve<InventoryService>(InventoryService);
+      const dashboard = this.resolve<DashboardService>(DashboardService);
+      const parties = this.resolve<PartiesService>(PartiesService);
+      const po = this.resolve<PurchaseOrdersService>(PurchaseOrdersService);
+      const reports = this.resolve<ReportsService>(ReportsService);
+      const roles = this.resolve<RolesService>(RolesService);
+      const users = this.resolve<UsersService>(UsersService);
+      const stages = this.resolve<StagesService>(StagesService);
+      const production = this.resolve<ProductionService>(ProductionService);
+      const products = this.resolve<ProductsService>(ProductsService);
+      const traceability = this.resolve<TraceabilityService>(TraceabilityService);
+      const audit = this.resolve<AuditService>(AuditService);
+
+      const tasks: Array<() => Promise<unknown>> = [
+        () => this.productionFlowService.getProductionFlow(),
+        () => this.getNetToProcure(),
+        ...(dashboard ? [() => dashboard.getOverview()] : []),
+        ...(orders ? [() => orders.findAll({})] : []),
+        ...(parties ? [() => parties.findAll()] : []),
+        ...(inventory
+          ? [
+              () => inventory.getStockSummary(),
+              () => inventory.getLots({}),
+              () => inventory.getTransactions({}),
+              () => inventory.getPoRequirements(),
+            ]
+          : []),
+        ...(preparatory ? [() => preparatory.findAll({})] : []),
+        ...(loomPlan ? [() => loomPlan.findAll({})] : []),
+        ...(dispatch ? [() => dispatch.getDispatchPlan({}), () => dispatch.listTrims({})] : []),
+        () => this.getDprReport(),
+        ...(stages
+          ? [
+              () => stages.findByStage({ stage: PlantStageType.GREY_FOLDING }),
+              () => stages.findByStage({ stage: PlantStageType.DYEING }),
+              () => stages.findByStage({ stage: PlantStageType.SHEARING }),
+              () => stages.findByStage({ stage: PlantStageType.CSP }),
+            ]
+          : []),
+        ...(po ? [() => po.findAll({})] : []),
+        ...(reports ? [() => reports.getKpiSummary()] : []),
+        ...(roles ? [() => roles.findAll()] : []),
+        ...(users ? [() => users.findAll()] : []),
+        ...(production ? [() => production.getProductionSummary(), () => production.getOrders({})] : []),
+        ...(products ? [() => products.findAll({})] : []),
+        ...(traceability ? [() => traceability.getActiveLots(8)] : []),
+        ...(audit ? [() => audit.getLogs({ limit: 100 })] : []),
+      ];
+
+      void this.runWarmTasks(tasks);
+    }, 1200);
   }
 
   // ===========================================================================

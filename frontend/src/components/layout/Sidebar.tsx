@@ -82,7 +82,7 @@ export default function Sidebar({ isMobile = false, onMobileClose }: SidebarProp
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={true}
+                prefetch={false}
                 onClick={() => {
                   if (itemPath === "/dashboard" && typeof window !== "undefined") {
                     const nextTab = isDelayItem ? "delays" : null;

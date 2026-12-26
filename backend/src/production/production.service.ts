@@ -164,7 +164,7 @@ export class ProductionService {
           };
         });
       },
-      30,
+      300,
     );
   }
 
@@ -473,7 +473,7 @@ export class ProductionService {
 
         return eligible;
       },
-      20,
+      300,
     );
   }
 
@@ -620,7 +620,7 @@ export class ProductionService {
           },
         };
       },
-      20,
+      300,
     );
   }
 
@@ -757,7 +757,7 @@ export class ProductionService {
           auditLogs,
         };
       },
-      30,
+      300,
     );
   }
 
@@ -1778,7 +1778,7 @@ export class ProductionService {
           averageYieldPercentage,
         };
       },
-      30,
+      300,
     );
   }
 
