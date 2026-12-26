@@ -1,15 +1,26 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductionFlowService } from '../production-flow/production-flow.service';
+import { AppCacheService } from '../common/cache/app-cache.service';
 import { POStatus, PlantOrderStatus, PlantStageType } from '@prisma/client';
 import * as XLSX from 'xlsx-js-style';
 
 @Injectable()
-export class PlantRollupService {
+export class PlantRollupService implements OnApplicationBootstrap {
   constructor(
     private readonly prisma: PrismaService,
     private readonly productionFlowService: ProductionFlowService,
+    @Optional() private readonly cacheService?: AppCacheService,
   ) {}
+
+  onApplicationBootstrap() {
+    if (process.env.JEST_WORKER_ID || process.env.NODE_ENV === 'test') return;
+    // Sequential non-blocking warmup so initial page visits hit warm caches without pooler burst
+    setTimeout(async () => {
+      await this.productionFlowService.getProductionFlow().catch(() => {});
+      await this.getNetToProcure().catch(() => {});
+    }, 1500);
+  }
 
   // ===========================================================================
   // MODULE 8: MANAGEMENT DELAY DASHBOARD (SLIDE 11)
@@ -124,102 +135,112 @@ export class PlantRollupService {
   // MODULE 9: PROCUREMENT — NET TO PROCURE (SLIDE 12)
   // ===========================================================================
   async getNetToProcure(filter: { search?: string } = {}) {
-    const [requirements, lots] = await Promise.all([
-      this.prisma.pORequirement.findMany({
-        where: {
-          isActive: true,
-          isArchived: false,
-          OR: [
-            { purchaseOrderId: null, salesOrder: { status: { not: PlantOrderStatus.CANCELLED } } },
-            { purchaseOrder: { status: { not: POStatus.CANCELLED } } },
-          ],
-        },
-        include: {
-          salesOrder: { select: { soNumber: true } },
-          purchaseOrder: { select: { poNumber: true } },
-        },
-      }),
-      this.prisma.lot.findMany({
-        where: {
-          currentWeightKg: { gt: 0 },
-          status: { notIn: ['RETIRED', 'EXHAUSTED'] },
-        },
-        select: {
-          yarnCount: true,
-          currentWeightKg: true,
-        },
-      }),
-    ]);
+    const computeBase = async () => {
+      const [requirements, lots] = await Promise.all([
+        this.prisma.pORequirement.findMany({
+          where: {
+            isActive: true,
+            isArchived: false,
+            OR: [
+              { purchaseOrderId: null, salesOrder: { status: { not: PlantOrderStatus.CANCELLED } } },
+              { purchaseOrder: { status: { not: POStatus.CANCELLED } } },
+            ],
+          },
+          include: {
+            salesOrder: { select: { soNumber: true } },
+            purchaseOrder: { select: { poNumber: true } },
+          },
+        }),
+        this.prisma.lot.findMany({
+          where: {
+            currentWeightKg: { gt: 0 },
+            status: { notIn: ['RETIRED', 'EXHAUSTED'] },
+          },
+          select: {
+            yarnCount: true,
+            currentWeightKg: true,
+          },
+        }),
+      ]);
 
-    // Map available stock across ALL StockLocations grouped by normalized yarnCount
-    const stockByCount = new Map<string, { label: string; availableKg: number }>();
-    for (const lot of lots) {
-      const rawCount = (lot.yarnCount || 'UNKNOWN').trim();
-      const key = rawCount.toUpperCase();
-      const entry = stockByCount.get(key) || { label: rawCount, availableKg: 0 };
-      entry.availableKg += Number(lot.currentWeightKg || 0);
-      stockByCount.set(key, entry);
-    }
-
-    // Group outstanding requirements by yarn count
-    const reqByCount = new Map<
-      string,
-      {
-        yarnCount: string;
-        outstandingRequiredKg: number;
-        pendingLines: number;
-        soNumbers: Set<string>;
+      // Map available stock across ALL StockLocations grouped by normalized yarnCount
+      const stockByCount = new Map<string, { label: string; availableKg: number }>();
+      for (const lot of lots) {
+        const rawCount = (lot.yarnCount || 'UNKNOWN').trim();
+        const key = rawCount.toUpperCase();
+        const entry = stockByCount.get(key) || { label: rawCount, availableKg: 0 };
+        entry.availableKg += Number(lot.currentWeightKg || 0);
+        stockByCount.set(key, entry);
       }
-    >();
 
-    for (const req of requirements) {
-      const rawCount = (req.yarnCount || 'UNKNOWN').trim();
-      const key = rawCount.toUpperCase();
-      const outstanding = Math.max(
-        0,
-        Number(req.requiredKg || 0) - Number(req.issuedKg || 0),
-      );
+      // Group outstanding requirements by yarn count
+      const reqByCount = new Map<
+        string,
+        {
+          yarnCount: string;
+          outstandingRequiredKg: number;
+          pendingLines: number;
+          soNumbers: Set<string>;
+        }
+      >();
 
-      if (outstanding <= 0.0001) continue;
+      for (const req of requirements) {
+        const rawCount = (req.yarnCount || 'UNKNOWN').trim();
+        const key = rawCount.toUpperCase();
+        const outstanding = Math.max(
+          0,
+          Number(req.requiredKg || 0) - Number(req.issuedKg || 0),
+        );
 
-      const entry = reqByCount.get(key) || {
-        yarnCount: stockByCount.get(key)?.label || rawCount,
-        outstandingRequiredKg: 0,
-        pendingLines: 0,
-        soNumbers: new Set<string>(),
-      };
+        if (outstanding <= 0.0001) continue;
 
-      entry.outstandingRequiredKg += outstanding;
-      entry.pendingLines += 1;
-      if (req.soNumber || req.salesOrder?.soNumber) {
-        entry.soNumbers.add(req.soNumber || req.salesOrder!.soNumber);
-      } else if (req.poNumber || req.purchaseOrder?.poNumber) {
-        entry.soNumbers.add(req.poNumber || req.purchaseOrder!.poNumber);
+        const entry = reqByCount.get(key) || {
+          yarnCount: stockByCount.get(key)?.label || rawCount,
+          outstandingRequiredKg: 0,
+          pendingLines: 0,
+          soNumbers: new Set<string>(),
+        };
+
+        entry.outstandingRequiredKg += outstanding;
+        entry.pendingLines += 1;
+        if (req.soNumber || req.salesOrder?.soNumber) {
+          entry.soNumbers.add(req.soNumber || req.salesOrder!.soNumber);
+        } else if (req.poNumber || req.purchaseOrder?.poNumber) {
+          entry.soNumbers.add(req.poNumber || req.purchaseOrder!.poNumber);
+        }
+        reqByCount.set(key, entry);
       }
-      reqByCount.set(key, entry);
-    }
 
-    let rows = Array.from(reqByCount.entries()).map(([key, req]) => {
-      const availableKg = Number(
-        (stockByCount.get(key)?.availableKg || 0).toFixed(4),
-      );
-      const requiredKg = Number(req.outstandingRequiredKg.toFixed(4));
-      const rawNet = Number((requiredKg - availableKg).toFixed(4));
-      const netToProcureKg = rawNet > 0 ? rawNet : 0;
-      const isCovered = rawNet <= 0;
+      const allRows = Array.from(reqByCount.entries()).map(([key, req]) => {
+        const availableKg = Number(
+          (stockByCount.get(key)?.availableKg || 0).toFixed(4),
+        );
+        const requiredKg = Number(req.outstandingRequiredKg.toFixed(4));
+        const rawNet = Number((requiredKg - availableKg).toFixed(4));
+        const netToProcureKg = rawNet > 0 ? rawNet : 0;
+        const isCovered = rawNet <= 0;
 
-      return {
-        yarnCount: req.yarnCount,
-        requiredOutstandingKg: requiredKg,
-        availableStockKg: availableKg,
-        netToProcureKg,
-        surplusKg: isCovered ? Number(Math.abs(rawNet).toFixed(4)) : 0,
-        isCovered,
-        pendingLines: req.pendingLines,
-        references: Array.from(req.soNumbers),
-      };
-    });
+        return {
+          yarnCount: req.yarnCount,
+          requiredOutstandingKg: requiredKg,
+          availableStockKg: availableKg,
+          netToProcureKg,
+          surplusKg: isCovered ? Number(Math.abs(rawNet).toFixed(4)) : 0,
+          isCovered,
+          pendingLines: req.pendingLines,
+          references: Array.from(req.soNumbers),
+        };
+      });
 
+      allRows.sort((a, b) => b.netToProcureKg - a.netToProcureKg);
+      return allRows;
+    };
+
+    const baseRows = this.cacheService
+      ? await this.cacheService.getOrSet('plant-rollup:net-to-procure', computeBase, 300)
+      : await computeBase();
+
+    let rows = baseRows;
     if (filter.search?.trim()) {
       const q = filter.search.trim().toLowerCase();
       rows = rows.filter(
@@ -228,8 +249,6 @@ export class PlantRollupService {
           r.references.some((ref) => ref.toLowerCase().includes(q)),
       );
     }
-
-    rows.sort((a, b) => b.netToProcureKg - a.netToProcureKg);
 
     const summary = {
       shortCounts: rows.filter((r) => !r.isCovered).length,
@@ -252,50 +271,54 @@ export class PlantRollupService {
     buyerPo?: string;
     search?: string;
   } = {}) {
-    const where: any = { status: { not: PlantOrderStatus.CANCELLED } };
-    if (filter.customerId && filter.customerId !== 'ALL') {
-      where.customerId = filter.customerId;
-    }
-    if (filter.buyerPo?.trim()) {
-      where.buyerPo = { contains: filter.buyerPo.trim(), mode: 'insensitive' };
-    }
-    if (filter.search?.trim()) {
-      const q = filter.search.trim();
-      where.OR = [
-        { soNumber: { contains: q, mode: 'insensitive' } },
-        { buyerPo: { contains: q, mode: 'insensitive' } },
-        { design: { contains: q, mode: 'insensitive' } },
-        { customer: { name: { contains: q, mode: 'insensitive' } } },
-      ];
-    }
-
-    const orders = await this.prisma.salesOrder.findMany({
-      where,
-      include: {
-        customer: { select: { id: true, name: true, code: true } },
-        yarnRequirements: {
-          where: { isActive: true, isArchived: false },
-          select: { requiredKg: true, issuedKg: true },
-        },
-        transactions: {
-          where: { type: 'ISSUED' },
-          select: { type: true, kilos: true, transactionDate: true },
-        },
-        beams: {
-          select: {
-            beamType: true,
-            piecesEquivalent: true,
-            lengthMade: true,
-            yarnConsumedKg: true,
-            createdAt: true,
+    const fetchOrders = async () =>
+      this.prisma.salesOrder.findMany({
+        where: { status: { not: PlantOrderStatus.CANCELLED } },
+        include: {
+          customer: { select: { id: true, name: true, code: true } },
+          yarnRequirements: {
+            where: { isActive: true, isArchived: false },
+            select: { requiredKg: true, issuedKg: true },
           },
+          transactions: {
+            where: { type: 'ISSUED' },
+            select: { type: true, kilos: true, transactionDate: true },
+          },
+          beams: {
+            select: {
+              beamType: true,
+              piecesEquivalent: true,
+              lengthMade: true,
+              yarnConsumedKg: true,
+              createdAt: true,
+            },
+          },
+          loomAllocations: true,
+          stageRows: true,
+          trimItems: true,
+          dispatches: true,
         },
-        loomAllocations: true,
-        stageRows: true,
-        trimItems: true,
-        dispatches: true,
-      },
-      orderBy: [{ buyerPo: 'asc' }, { dispatchDate: 'asc' }],
+        orderBy: [{ buyerPo: 'asc' }, { dispatchDate: 'asc' }],
+      });
+
+    const allOrders = this.cacheService
+      ? await this.cacheService.getOrSet('plant-rollup:dpr-orders', fetchOrders, 300)
+      : await fetchOrders();
+
+    const buyerPoQ = filter.buyerPo?.trim().toLowerCase() || '';
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+    const orders = allOrders.filter((o) => {
+      if (filter.customerId && filter.customerId !== 'ALL' && o.customerId !== filter.customerId) {
+        return false;
+      }
+      if (buyerPoQ && !(o.buyerPo || '').toLowerCase().includes(buyerPoQ)) {
+        return false;
+      }
+      if (searchQ) {
+        const hay = `${o.soNumber} ${o.buyerPo || ''} ${o.design} ${o.customer?.name || ''}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
     });
 
     const targetDate = filter.date || null;

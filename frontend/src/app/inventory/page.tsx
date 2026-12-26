@@ -379,7 +379,7 @@ export default function InventoryPage() {
         );
       case "SOLD":
         return (
-          <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30">
+          <Badge className="bg-brand-50 text-brand-800 border-brand-200">
             SOLD
           </Badge>
         );
@@ -401,21 +401,22 @@ export default function InventoryPage() {
       {/* Toast Notification */}
       {toastMessage && (
         <div
-          className={`fixed top-20 right-4 z-[100] p-4 rounded-xl shadow-lg border flex items-center gap-3 transition-all ${
+          className={`fixed bottom-5 right-5 z-[100] px-3.5 py-2.5 rounded-md shadow-modal border flex items-center gap-2.5 toast-enter ${
             toastMessage.type === "success"
-              ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950 dark:border-emerald-700 dark:text-emerald-100"
-              : "bg-red-50 border-red-300 text-red-900 dark:bg-red-950 dark:border-red-700 dark:text-red-100"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-red-50 border-red-200 text-red-900"
           }`}
         >
           {toastMessage.type === "success" ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 flex-shrink-0" />
           ) : (
-            <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0" />
+            <AlertCircle className="h-4 w-4 text-red-700 flex-shrink-0" />
           )}
           <span className="text-xs font-medium">{toastMessage.text}</span>
           <button
+            type="button"
             onClick={() => setToastMessage(null)}
-            className="ml-auto p-1 rounded-full hover:bg-black/5 text-muted-foreground"
+            className="ml-auto p-1 rounded hover:bg-black/5 text-slate-500"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -425,38 +426,37 @@ export default function InventoryPage() {
       {/* Page Header */}
       <PageHeader
         title="Yarn Stock & Lot Inventory"
-        subtitle="Manage warehouse stock balances in KG, yarn counts, and physical location allocations."
+        subtitle="Warehouse yarn balances in KG, yarn counts, lot locations, and issue controls."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {/* View Switcher */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-md border border-slate-200">
               <button
                 type="button"
                 onClick={() => setViewMode("kanban")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
                   viewMode === "kanban"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "bg-white text-slate-900 shadow-card"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Kanban className="h-3.5 w-3.5 text-primary" />
-                <span>Kanban Pipeline</span>
+                <Kanban className="h-3.5 w-3.5 text-brand-700" />
+                <span>Kanban</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
                   viewMode === "table"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "bg-white text-slate-900 shadow-card"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <List className="h-3.5 w-3.5 text-slate-500" />
-                <span>Detailed Table</span>
+                <span>Table</span>
               </button>
             </div>
 
-            {/* Refresh Button placed right near Kanban Pipeline */}
             <Button
               variant="outline"
               size="sm"
@@ -466,38 +466,34 @@ export default function InventoryPage() {
                   queryClient.invalidateQueries({ queryKey: ["production"] }),
                   queryClient.invalidateQueries({ queryKey: ["parties"] }),
                 ]);
-                showToast("success", "Inventory and pipeline synchronized with live ledger.");
+                showToast("success", "Inventory synchronized with live ledger.");
               }}
-              className="gap-1.5 h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border-slate-200 shadow-sm"
+              className="gap-1.5"
               title="Sync live pipeline and inventory"
             >
               <RotateCw className="h-3.5 w-3.5 text-slate-500" />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
 
-            {/* Toggle Filters */}
             <Button
               variant={showFilterBar ? "primary" : "outline"}
               size="sm"
               onClick={() => setShowFilterBar(!showFilterBar)}
-              className={`gap-1.5 h-8 text-xs font-semibold transition-all ${
-                showFilterBar ? "bg-slate-900 text-white hover:bg-slate-800" : ""
-              }`}
+              className="gap-1.5"
             >
               <Filter className="h-3.5 w-3.5" />
               <span>{showFilterBar ? "Hide Filters" : "Filter Lots"}</span>
               {activeFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-brand-500 text-white text-[10px] font-bold">
+                <span className="ml-0.5 px-1.5 py-0.2 rounded bg-brand-600 text-white text-[10px] font-mono font-semibold">
                   {activeFilterCount}
                 </span>
               )}
             </Button>
 
-            {/* Single Primary Action Button */}
             {isReadOnly ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                <span>Read-Only Mode</span>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
+                <span>Read-Only</span>
               </div>
             ) : (
               (canReceiveStock || canAddOpeningStock) && (
@@ -506,7 +502,7 @@ export default function InventoryPage() {
                     variant="primary"
                     size="sm"
                     onClick={() => setIsAddStockMenuOpen(!isAddStockMenuOpen)}
-                    className="gap-1.5 h-8 px-3 text-xs font-semibold shadow-sm bg-brand-600 hover:bg-brand-700 text-white"
+                    className="gap-1.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Stock</span>
@@ -519,7 +515,7 @@ export default function InventoryPage() {
                         className="fixed inset-0 z-40"
                         onClick={() => setIsAddStockMenuOpen(false)}
                       />
-                      <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-white p-1.5 shadow-xl border border-slate-200 z-50 animate-in fade-in slide-in-from-top-1 text-xs">
+                      <div className="absolute right-0 mt-1.5 w-56 rounded-md bg-white p-1.5 shadow-modal border border-slate-200 z-50 popup-enter text-xs">
                         {canReceiveStock && (
                           <button
                             type="button"
@@ -527,12 +523,12 @@ export default function InventoryPage() {
                               setIsAddStockMenuOpen(false);
                               setIsReceiveOpen(true);
                             }}
-                            className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg hover:bg-emerald-50 text-left transition-colors group"
+                            className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded hover:bg-slate-50 text-left transition-colors"
                           >
-                            <ArrowDownLeft className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0 group-hover:scale-110 transition-transform" />
+                            <ArrowDownLeft className="h-4 w-4 text-emerald-700 mt-0.5 shrink-0" />
                             <div>
-                              <div className="font-semibold text-slate-800">Receive Inward Stock</div>
-                              <div className="text-[10px] text-slate-500">From supplier or dyeing mill</div>
+                              <div className="font-medium text-slate-900">Receive Inward Stock</div>
+                              <div className="text-[11px] text-slate-500">From supplier or dyeing mill</div>
                             </div>
                           </button>
                         )}
@@ -548,12 +544,12 @@ export default function InventoryPage() {
                               setIsAddStockMenuOpen(false);
                               setIsOpeningOpen(true);
                             }}
-                            className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg hover:bg-blue-50 text-left transition-colors group"
+                            className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded hover:bg-slate-50 text-left transition-colors"
                           >
-                            <Plus className="h-4 w-4 text-brand-600 mt-0.5 shrink-0 group-hover:scale-110 transition-transform" />
+                            <Plus className="h-4 w-4 text-brand-700 mt-0.5 shrink-0" />
                             <div>
-                              <div className="font-semibold text-slate-800">Opening Stock</div>
-                              <div className="text-[10px] text-slate-500">Initial warehouse balance</div>
+                              <div className="font-medium text-slate-900">Opening Stock</div>
+                              <div className="text-[11px] text-slate-500">Initial warehouse balance</div>
                             </div>
                           </button>
                         )}

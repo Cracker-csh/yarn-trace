@@ -9,22 +9,22 @@ export default function LoadingState({
   title?: string;
 }) {
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-card">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+    <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-card">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
         <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-700">{title}</p>
-          <Skeleton className="h-3.5 w-64" />
+          <p className="text-xs font-medium text-slate-600">{title}</p>
+          <Skeleton className="h-3 w-56" />
         </div>
-        <Skeleton className="h-9 w-24" />
+        <Skeleton className="h-8 w-24" />
       </div>
 
-      <div className="space-y-3 pt-2">
+      <div className="space-y-2.5 pt-1">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="flex items-center justify-between gap-4">
-            <Skeleton className="h-9 w-1/4" />
-            <Skeleton className="h-9 w-1/4" />
-            <Skeleton className="h-9 w-1/4" />
-            <Skeleton className="h-9 w-1/4" />
+          <div key={i} className="flex items-center justify-between gap-3">
+            <Skeleton className="h-8 w-1/4" />
+            <Skeleton className="h-8 w-1/4" />
+            <Skeleton className="h-8 w-1/4" />
+            <Skeleton className="h-8 w-1/4" />
           </div>
         ))}
       </div>

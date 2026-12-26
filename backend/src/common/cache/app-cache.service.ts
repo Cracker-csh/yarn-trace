@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 export class AppCacheService {
   private readonly logger = new Logger(AppCacheService.name);
   private readonly store = new Map<string, { value: any; expiresAt: number }>();
+  private readonly inFlight = new Map<string, Promise<any>>();
 
   /**
    * Retrieve cached value if not expired
@@ -55,7 +56,8 @@ export class AppCacheService {
   }
 
   /**
-   * Transparent cache-aside helper: returns cached value or executes fetchFn, stores, and returns.
+   * Transparent cache-aside helper with in-flight request coalescing:
+   * deduplicates concurrent cold fetches for the same key.
    */
   async getOrSet<T>(
     key: string,
@@ -67,8 +69,22 @@ export class AppCacheService {
       return cached;
     }
 
-    const fresh = await fetchFn();
-    this.set(key, fresh, ttlSeconds);
-    return fresh;
+    const pending = this.inFlight.get(key);
+    if (pending) {
+      return pending as Promise<T>;
+    }
+
+    const promise = (async () => {
+      try {
+        const fresh = await fetchFn();
+        this.set(key, fresh, ttlSeconds);
+        return fresh;
+      } finally {
+        this.inFlight.delete(key);
+      }
+    })();
+
+    this.inFlight.set(key, promise);
+    return promise;
   }
 }

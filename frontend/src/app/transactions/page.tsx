@@ -93,13 +93,16 @@ export default function TransactionsPage() {
   const transactions: TransactionRecord[] = txResponse?.items || [];
   const pagination = txResponse?.pagination || { page: 1, totalPages: 1, total: 0 };
 
-  // Fetch Auxiliary Data for Modals
+  // Fetch Auxiliary Data for Modals only when opened
+  const needsModalData = isOpeningModalOpen || isReceiveModalOpen || isIssueModalOpen;
   const { data: partiesData } = useQuery<Party[]>({
     queryKey: ["parties"],
     queryFn: async () => {
       const res = await apiClient.get("/parties");
       return res.data.data;
     },
+    enabled: needsModalData,
+    staleTime: 180_000,
   });
 
   const { data: lotsData } = useQuery<LotRecord[]>({
@@ -108,6 +111,8 @@ export default function TransactionsPage() {
       const res = await apiClient.get("/inventory/lots");
       return res.data.data;
     },
+    enabled: isIssueModalOpen,
+    staleTime: 180_000,
   });
 
   const { data: poReqData } = useQuery<PORequirementOption[]>({
@@ -116,6 +121,8 @@ export default function TransactionsPage() {
       const res = await apiClient.get("/inventory/po-requirements");
       return res.data.data;
     },
+    enabled: isIssueModalOpen,
+    staleTime: 180_000,
   });
 
   const parties = partiesData || [];
@@ -176,56 +183,56 @@ export default function TransactionsPage() {
     switch (type) {
       case "OPENING":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800 border border-orange-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
             <Boxes className="h-3 w-3" />
             <span>OPENING</span>
           </span>
         );
       case "RECEIVED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
             <ArrowDownLeft className="h-3 w-3" />
             <span>RECEIVED</span>
           </span>
         );
       case "ISSUED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 border border-sky-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-sky-50 text-sky-800 border border-sky-200">
             <ArrowUpRight className="h-3 w-3" />
             <span>ISSUED</span>
           </span>
         );
       case "RETURN":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-brand-50 text-brand-800 border border-brand-200">
             <Undo2 className="h-3 w-3" />
             <span>RETURN</span>
           </span>
         );
       case "RETIRED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-red-50 text-red-800 border border-red-200">
             <Trash2 className="h-3 w-3" />
             <span>RETIRED</span>
           </span>
         );
       case "SOLD":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-white border border-slate-800">
             <ShoppingBag className="h-3 w-3" />
             <span>SOLD</span>
           </span>
         );
       case "CORRECTION":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
             <Wrench className="h-3 w-3" />
             <span>REVERSAL</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
             {type}
           </span>
         );

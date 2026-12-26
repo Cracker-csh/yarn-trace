@@ -54,143 +54,145 @@ export class DashboardService {
     private readonly cacheService: AppCacheService,
   ) {}
 
+  private async runWithPoolRetry<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      const isTransientPoolError =
+        error?.code === 'P1001' ||
+        error?.code === 'P1017' ||
+        message.includes("Can't reach database server") ||
+        message.includes('Server has closed the connection');
+
+      if (!isTransientPoolError) {
+        throw error;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return operation();
+    }
+  }
+
   async getOverview(): Promise<DashboardOverviewResponse> {
     return this.cacheService.getOrSet(
       'dashboard:overview',
-      async () => {
-        // Parallel PostgreSQL Aggregations for Total Stock, Received, Issued, POs, Production, and Live Lots
-        const [
-      stockSummary,
-      receivedAgg,
-      issuedAgg,
-      poRequirements,
-      allocationsAgg,
-      consumptionAgg,
-      returnsAgg,
-      outputsAgg,
-      lots,
-      recentTransactions,
-    ] = await Promise.all([
-      // Authoritative Total Stock from InventoryService (Single Source of Truth)
-      this.inventoryService.getStockSummary(),
+      async () =>
+        this.runWithPoolRetry(async () => {
+          const stockSummary = await this.inventoryService.getStockSummary();
 
-      // Total RECEIVED (excluding OPENING)
-      this.prisma.transaction.aggregate({
-        where: { type: TransactionType.RECEIVED },
-        _sum: { kilos: true, bags: true },
-        _count: { id: true },
-      }),
+          // Small batches of 2 concurrent queries max to avoid Supabase pooler saturation on cold boot
+          const [receivedAgg, issuedAgg] = await Promise.all([
+            this.prisma.transaction.aggregate({
+              where: { type: TransactionType.RECEIVED },
+              _sum: { kilos: true, bags: true },
+              _count: { id: true },
+            }),
+            this.prisma.transaction.aggregate({
+              where: { type: TransactionType.ISSUED },
+              _sum: { kilos: true, bags: true },
+              _count: { id: true },
+            }),
+          ]);
 
-      // Total ISSUED (excluding SOLD, RETIRED)
-      this.prisma.transaction.aggregate({
-        where: { type: TransactionType.ISSUED },
-        _sum: { kilos: true, bags: true },
-        _count: { id: true },
-      }),
+          const [poRequirements, lots] = await Promise.all([
+            this.prisma.pORequirement.findMany({
+              select: {
+                id: true,
+                requiredKg: true,
+                issuedKg: true,
+                poNumber: true,
+                purchaseOrderId: true,
+                purchaseOrder: {
+                  select: {
+                    status: true,
+                    poNumber: true,
+                  },
+                },
+              },
+            }),
+            this.prisma.lot.findMany({
+              take: 25,
+              orderBy: { updatedAt: 'desc' },
+              select: {
+                id: true,
+                lotNumber: true,
+                yarnCount: true,
+                currentWeightKg: true,
+                currentBags: true,
+                status: true,
+                receivedDate: true,
+                supplier: {
+                  select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                  },
+                },
+                transactions: {
+                  take: 1,
+                  orderBy: { transactionDate: 'desc' },
+                  select: {
+                    type: true,
+                    transactionDate: true,
+                    transactionNumber: true,
+                  },
+                },
+              },
+            }),
+          ]);
 
-      // Purchase Orders / PO Requirements for actual pending counts
-      this.prisma.pORequirement.findMany({
-        select: {
-          id: true,
-          requiredKg: true,
-          issuedKg: true,
-          poNumber: true,
-          purchaseOrderId: true,
-          purchaseOrder: {
-            select: {
-              status: true,
-              poNumber: true,
-            },
-          },
-        },
-      }),
+          const [allocationsAgg, consumptionAgg] = await Promise.all([
+            this.prisma.yarnAllocation.aggregate({
+              _sum: { allocatedKg: true, bags: true },
+            }),
+            this.prisma.consumptionRecord.aggregate({
+              where: { isCorrected: false },
+              _sum: { consumedKg: true, wasteKg: true, bags: true },
+            }),
+          ]);
 
-      // Production Yarn Allocations
-      this.prisma.yarnAllocation.aggregate({
-        _sum: { allocatedKg: true, bags: true },
-      }),
+          const [returnsAgg, outputsAgg] = await Promise.all([
+            this.prisma.productionReturn.aggregate({
+              _sum: { returnedKg: true, returnedBags: true },
+            }),
+            this.prisma.productionOutput.aggregate({
+              _sum: { outputQuantityKg: true },
+            }),
+          ]);
 
-      // Production Yarn Consumption Records
-      this.prisma.consumptionRecord.aggregate({
-        where: { isCorrected: false },
-        _sum: { consumedKg: true, wasteKg: true, bags: true },
-      }),
-
-      // Production Yarn Returns to Main Stock
-      this.prisma.productionReturn.aggregate({
-        _sum: { returnedKg: true, returnedBags: true },
-      }),
-
-      // Production Output Records
-      this.prisma.productionOutput.aggregate({
-        _sum: { outputQuantityKg: true },
-      }),
-
-      // Live Active Lots for Traceability table
-      this.prisma.lot.findMany({
-        take: 25,
-        orderBy: { updatedAt: 'desc' },
-        select: {
-          id: true,
-          lotNumber: true,
-          yarnCount: true,
-          currentWeightKg: true,
-          currentBags: true,
-          status: true,
-          receivedDate: true,
-          supplier: {
+          const recentTransactions = await this.prisma.transaction.findMany({
+            take: 10,
+            orderBy: { createdAt: 'desc' },
             select: {
               id: true,
-              name: true,
-              code: true,
-            },
-          },
-          transactions: {
-            take: 1,
-            orderBy: { transactionDate: 'desc' },
-            select: {
+              transactionNumber: true,
               type: true,
               transactionDate: true,
-              transactionNumber: true,
-            },
-          },
-        },
-      }),
-
-      // Recent Audit Movements (sorted newest first)
-      this.prisma.transaction.findMany({
-        take: 10,
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          transactionNumber: true,
-          type: true,
-          transactionDate: true,
-          yarnCount: true,
-          kilos: true,
-          bags: true,
-          party: {
-            select: {
-              name: true,
-            },
-          },
-          lot: {
-            select: {
-              lotNumber: true,
               yarnCount: true,
+              kilos: true,
+              bags: true,
+              party: {
+                select: {
+                  name: true,
+                },
+              },
+              lot: {
+                select: {
+                  lotNumber: true,
+                  yarnCount: true,
+                },
+              },
+              createdBy: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                },
+              },
             },
-          },
-          createdBy: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-            },
-          },
-        },
-      }),
-    ]);
+          });
 
     // Calculate Pending POs
     let pendingRequirementsCount = 0;
@@ -285,8 +287,8 @@ export class DashboardService {
     };
 
     return result;
-  },
-  30,
-);
+        }),
+      300,
+    );
   }
 }

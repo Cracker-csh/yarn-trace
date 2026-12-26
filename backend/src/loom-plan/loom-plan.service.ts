@@ -24,6 +24,8 @@ export class LoomPlanService {
     this.cacheService.delPattern(/^flow/);
     this.cacheService.delPattern(/^orders/);
     this.cacheService.delPattern(/^preparatory/);
+    this.cacheService.delPattern(/^plant-rollup/);
+    this.cacheService.delPattern(/^dashboard/);
   }
 
   /**
@@ -40,118 +42,121 @@ export class LoomPlanService {
     search?: string;
     loomNumber?: string;
   } = {}) {
-    const where: any = {};
-    if (filter.weekStart) {
-      where.weekStart = new Date(filter.weekStart);
-    }
-    if (filter.loomNumber) {
-      where.loomNumber = { equals: filter.loomNumber.trim(), mode: 'insensitive' };
-    }
-    if (filter.search?.trim()) {
-      const q = filter.search.trim();
-      where.OR = [
-        { loomNumber: { contains: q, mode: 'insensitive' } },
-        { soNumber: { contains: q, mode: 'insensitive' } },
-        { designGsm: { contains: q, mode: 'insensitive' } },
-      ];
-    }
-
-    const [allocations, availableLots] = await Promise.all([
-      this.prisma.loomAllocation.findMany({
-        where,
-        include: {
-          salesOrder: {
+    const allRows = await this.cacheService.getOrSet(
+      'loom-plan:all-base',
+      async () => {
+        const [allocations, availableLots] = await Promise.all([
+          this.prisma.loomAllocation.findMany({
             include: {
-              customer: { select: { name: true, code: true } },
-              beams: { select: { id: true, beamNumber: true, status: true, beamType: true } },
-              yarnRequirements: {
-                where: { isActive: true, isArchived: false },
-                select: { yarnCount: true, requiredKg: true, issuedKg: true },
+              salesOrder: {
+                include: {
+                  customer: { select: { name: true, code: true } },
+                  beams: { select: { id: true, beamNumber: true, status: true, beamType: true } },
+                  yarnRequirements: {
+                    where: { isActive: true, isArchived: false },
+                    select: { yarnCount: true, requiredKg: true, issuedKg: true },
+                  },
+                  transactions: {
+                    where: { type: TransactionType.ISSUED },
+                    select: { kilos: true },
+                  },
+                },
               },
-              transactions: {
-                where: { type: TransactionType.ISSUED },
-                select: { kilos: true },
-              },
+              beam: { select: { id: true, beamNumber: true, status: true } },
             },
-          },
-          beam: { select: { id: true, beamNumber: true, status: true } },
-        },
-        orderBy: [{ weekStart: 'desc' }, { loomNumber: 'asc' }],
-      }),
-      this.prisma.lot.findMany({
-        where: {
-          currentWeightKg: { gt: 0 },
-          status: { notIn: ['RETIRED', 'EXHAUSTED'] },
-        },
-        select: { yarnCount: true, currentWeightKg: true },
-      }),
-    ]);
+            orderBy: [{ weekStart: 'desc' }, { loomNumber: 'asc' }],
+          }),
+          this.prisma.lot.findMany({
+            where: {
+              currentWeightKg: { gt: 0 },
+              status: { notIn: ['RETIRED', 'EXHAUSTED'] },
+            },
+            select: { yarnCount: true, currentWeightKg: true },
+          }),
+        ]);
 
-    const stockByCount = new Map<string, number>();
-    for (const lot of availableLots) {
-      const key = (lot.yarnCount || '').trim().toUpperCase();
-      stockByCount.set(key, (stockByCount.get(key) || 0) + Number(lot.currentWeightKg || 0));
-    }
+        const stockByCount = new Map<string, number>();
+        for (const lot of availableLots) {
+          const key = (lot.yarnCount || '').trim().toUpperCase();
+          stockByCount.set(key, (stockByCount.get(key) || 0) + Number(lot.currentWeightKg || 0));
+        }
 
-    const rows = allocations.map((la) => {
-      const totalPlanned =
-        la.monPlanPcs +
-        la.tuePlanPcs +
-        la.wedPlanPcs +
-        la.thuPlanPcs +
-        la.friPlanPcs +
-        la.satPlanPcs +
-        la.sunPlanPcs;
-      const totalActual =
-        la.monActualPcs +
-        la.tueActualPcs +
-        la.wedActualPcs +
-        la.thuActualPcs +
-        la.friActualPcs +
-        la.satActualPcs +
-        la.sunActualPcs;
+        return allocations.map((la) => {
+          const totalPlanned =
+            la.monPlanPcs +
+            la.tuePlanPcs +
+            la.wedPlanPcs +
+            la.thuPlanPcs +
+            la.friPlanPcs +
+            la.satPlanPcs +
+            la.sunPlanPcs;
+          const totalActual =
+            la.monActualPcs +
+            la.tueActualPcs +
+            la.wedActualPcs +
+            la.thuActualPcs +
+            la.friActualPcs +
+            la.satActualPcs +
+            la.sunActualPcs;
 
-      const orderBeams = la.salesOrder.beams || [];
-      const readyStatuses: BeamStatus[] = [
-        BeamStatus.READY,
-        BeamStatus.ALLOCATED,
-        BeamStatus.CONSUMED,
-      ];
-      const hasReadyBeam = la.beam
-        ? readyStatuses.includes(la.beam.status)
-        : orderBeams.some((b) => readyStatuses.includes(b.status));
+          const orderBeams = la.salesOrder.beams || [];
+          const readyStatuses: BeamStatus[] = [
+            BeamStatus.READY,
+            BeamStatus.ALLOCATED,
+            BeamStatus.CONSUMED,
+          ];
+          const hasReadyBeam = la.beam
+            ? readyStatuses.includes(la.beam.status)
+            : orderBeams.some((b) => readyStatuses.includes(b.status));
 
-      const reqs = la.salesOrder.yarnRequirements || [];
-      const reqKg = reqs.reduce((a, r) => a + Number(r.requiredKg || 0), 0);
-      const issKg = Math.max(
-        reqs.reduce((a, r) => a + Number(r.issuedKg || 0), 0),
-        (la.salesOrder.transactions || []).reduce(
-          (a, t) => a + Number(t.kilos || 0),
-          0,
-        ),
-      );
-      const hasCountShortage = reqs.some((r) => {
-        const needed = Math.max(0, Number(r.requiredKg || 0) - Number(r.issuedKg || 0));
-        if (needed <= 0.0001) return false;
-        const countKey = (r.yarnCount || '').trim().toUpperCase();
-        const availableForCount = stockByCount.get(countKey) || 0;
-        return availableForCount + 0.0001 < needed;
-      });
-      const liveYarnStatus =
-        (reqKg > 0 && issKg < reqKg * 0.5) || hasCountShortage ? 'SHORT' : 'OK';
+          const reqs = la.salesOrder.yarnRequirements || [];
+          const reqKg = reqs.reduce((a, r) => a + Number(r.requiredKg || 0), 0);
+          const issKg = Math.max(
+            reqs.reduce((a, r) => a + Number(r.issuedKg || 0), 0),
+            (la.salesOrder.transactions || []).reduce(
+              (a, t) => a + Number(t.kilos || 0),
+              0,
+            ),
+          );
+          const hasCountShortage = reqs.some((r) => {
+            const needed = Math.max(0, Number(r.requiredKg || 0) - Number(r.issuedKg || 0));
+            if (needed <= 0.0001) return false;
+            const countKey = (r.yarnCount || '').trim().toUpperCase();
+            const availableForCount = stockByCount.get(countKey) || 0;
+            return availableForCount + 0.0001 < needed;
+          });
+          const liveYarnStatus =
+            (reqKg > 0 && issKg < reqKg * 0.5) || hasCountShortage ? 'SHORT' : 'OK';
 
-      const plan60 = la.planAt60Pct > 0 ? la.planAt60Pct : Math.round(totalPlanned * 0.6);
-      const eff = this.computeEfficiencyPct(totalActual, plan60);
+          const plan60 = la.planAt60Pct > 0 ? la.planAt60Pct : Math.round(totalPlanned * 0.6);
+          const eff = this.computeEfficiencyPct(totalActual, plan60);
 
-      return {
-        ...la,
-        efficiencyPct: eff,
-        totalPlanned,
-        totalActual,
-        planAt60Pct: plan60,
-        beamReady: hasReadyBeam,
-        yarnStatus: liveYarnStatus,
-      };
+          return {
+            ...la,
+            efficiencyPct: eff,
+            totalPlanned,
+            totalActual,
+            planAt60Pct: plan60,
+            beamReady: hasReadyBeam,
+            yarnStatus: liveYarnStatus,
+          };
+        });
+      },
+      300,
+    );
+
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+    const loomTarget = filter.loomNumber?.trim().toLowerCase() || '';
+    const weekTarget = filter.weekStart ? new Date(filter.weekStart).toISOString().split('T')[0] : '';
+
+    const rows = allRows.filter((la) => {
+      if (weekTarget && new Date(la.weekStart).toISOString().split('T')[0] !== weekTarget) return false;
+      if (loomTarget && la.loomNumber.toLowerCase() !== loomTarget) return false;
+      if (searchQ) {
+        const hay = `${la.loomNumber} ${la.soNumber} ${la.designGsm || ''}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
     });
 
     const summary = {

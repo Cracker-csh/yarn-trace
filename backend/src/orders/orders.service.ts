@@ -33,6 +33,10 @@ export class OrdersService {
   public invalidateOrderCaches() {
     this.cacheService.delPattern(/^orders/);
     this.cacheService.delPattern(/^flow/);
+    this.cacheService.delPattern(/^preparatory/);
+    this.cacheService.delPattern(/^loom-plan/);
+    this.cacheService.delPattern(/^dispatch/);
+    this.cacheService.delPattern(/^plant-rollup/);
     this.cacheService.delPattern(/^po/);
     this.cacheService.delPattern(/^dashboard/);
     this.cacheService.delPattern(/^inventory:po-requirements/);
@@ -65,36 +69,10 @@ export class OrdersService {
   }
 
   async findAll(filter: OrderFilterDto = {}) {
-    const cacheKey = `orders:all:${JSON.stringify(filter)}`;
-    return this.cacheService.getOrSet(
-      cacheKey,
+    const allOrders = await this.cacheService.getOrSet(
+      'orders:all-base',
       async () => {
-        const where: any = {};
-
-        if (filter.customerId) {
-          where.customerId = filter.customerId;
-        }
-        if (filter.weave && filter.weave !== 'ALL') {
-          where.weave = filter.weave.toUpperCase();
-        }
-        if (filter.dyeing && filter.dyeing !== 'ALL') {
-          where.dyeing = filter.dyeing.toUpperCase();
-        }
-        if (filter.finish && filter.finish !== 'ALL') {
-          where.finish = filter.finish.toUpperCase();
-        }
-        if (filter.search?.trim()) {
-          const q = filter.search.trim();
-          where.OR = [
-            { soNumber: { contains: q, mode: 'insensitive' } },
-            { buyerPo: { contains: q, mode: 'insensitive' } },
-            { design: { contains: q, mode: 'insensitive' } },
-            { customer: { name: { contains: q, mode: 'insensitive' } } },
-          ];
-        }
-
         const orders = await this.prisma.salesOrder.findMany({
-          where,
           include: {
             customer: { select: { id: true, name: true, code: true } },
             product: { select: { id: true, productCode: true, name: true } },
@@ -139,7 +117,7 @@ export class OrdersService {
           orderBy: [{ dispatchDate: 'asc' }, { createdAt: 'desc' }],
         });
 
-        const enriched = orders.map((order) => {
+        return orders.map((order) => {
           const flow = this.productionFlowService.computeOrderFlow(order);
           return {
             id: order.id,
@@ -170,163 +148,169 @@ export class OrdersService {
             updatedAt: order.updatedAt,
           };
         });
-
-        const filtered =
-          filter.status && filter.status !== 'ALL'
-            ? enriched.filter(
-                (o) => o.status === filter.status!.toUpperCase(),
-              )
-            : enriched;
-
-        const activeOrders = enriched.filter(
-          (o) => o.status !== PlantOrderStatus.CANCELLED,
-        );
-
-        const summary = {
-          live: activeOrders.length,
-          running: activeOrders.filter(
-            (o) => o.status === PlantOrderStatus.RUNNING,
-          ).length,
-          ready: activeOrders.filter(
-            (o) => o.status === PlantOrderStatus.READY,
-          ).length,
-          blocked: activeOrders.filter(
-            (o) => o.status === PlantOrderStatus.BLOCKED,
-          ).length,
-          dispatched: activeOrders.filter(
-            (o) => o.status === PlantOrderStatus.DISPATCHED,
-          ).length,
-        };
-
-        return { orders: filtered, summary };
       },
-      25,
+      300,
     );
+
+    const searchQ = filter.search?.trim().toLowerCase() || '';
+    const filtered = allOrders.filter((o) => {
+      if (filter.customerId && o.customerId !== filter.customerId) return false;
+      if (filter.weave && filter.weave !== 'ALL' && o.weave !== filter.weave.toUpperCase()) return false;
+      if (filter.dyeing && filter.dyeing !== 'ALL' && o.dyeing !== filter.dyeing.toUpperCase()) return false;
+      if (filter.finish && filter.finish !== 'ALL' && o.finish !== filter.finish.toUpperCase()) return false;
+      if (filter.status && filter.status !== 'ALL' && o.status !== filter.status.toUpperCase()) return false;
+      if (searchQ) {
+        const hay = `${o.soNumber} ${o.buyerPo || ''} ${o.design} ${o.customer?.name || ''}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
+    });
+
+    const activeOrders = allOrders.filter(
+      (o) => o.status !== PlantOrderStatus.CANCELLED,
+    );
+
+    const summary = {
+      live: activeOrders.length,
+      running: activeOrders.filter((o) => o.status === PlantOrderStatus.RUNNING).length,
+      ready: activeOrders.filter((o) => o.status === PlantOrderStatus.READY).length,
+      blocked: activeOrders.filter((o) => o.status === PlantOrderStatus.BLOCKED).length,
+      dispatched: activeOrders.filter((o) => o.status === PlantOrderStatus.DISPATCHED).length,
+    };
+
+    return { orders: filtered, summary };
   }
 
   async findOne(idOrSoNumber: string) {
-    const order = await this.prisma.salesOrder.findFirst({
-      where: {
-        OR: [
-          { id: idOrSoNumber },
-          { soNumber: { equals: idOrSoNumber.trim(), mode: 'insensitive' } },
-        ],
-      },
-      include: {
-        customer: true,
-        product: true,
-        sizeLines: { orderBy: { createdAt: 'asc' } },
-        yarnRequirements: {
-          where: { isArchived: false },
+    const cacheKey = `orders:one:${idOrSoNumber.trim().toLowerCase()}`;
+    return this.cacheService.getOrSet(
+      cacheKey,
+      async () => {
+        const order = await this.prisma.salesOrder.findFirst({
+          where: {
+            OR: [
+              { id: idOrSoNumber },
+              { soNumber: { equals: idOrSoNumber.trim(), mode: 'insensitive' } },
+            ],
+          },
           include: {
-            purchaseOrder: { select: { id: true, poNumber: true, status: true } },
+            customer: true,
+            product: true,
+            sizeLines: { orderBy: { createdAt: 'asc' } },
+            yarnRequirements: {
+              where: { isArchived: false },
+              include: {
+                purchaseOrder: { select: { id: true, poNumber: true, status: true } },
+                transactions: {
+                  where: { type: TransactionType.ISSUED },
+                  include: {
+                    lot: { select: { lotNumber: true } },
+                    createdBy: { select: { firstName: true, lastName: true } },
+                  },
+                  orderBy: { transactionDate: 'desc' },
+                },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
             transactions: {
-              where: { type: TransactionType.ISSUED },
               include: {
                 lot: { select: { lotNumber: true } },
-                createdBy: { select: { firstName: true, lastName: true } },
+                party: { select: { name: true, code: true } },
               },
               orderBy: { transactionDate: 'desc' },
             },
+            beams: { orderBy: { createdAt: 'desc' } },
+            loomAllocations: { orderBy: { weekStart: 'desc' } },
+            stageRows: { orderBy: { date: 'desc' } },
+            trimItems: { orderBy: { createdAt: 'asc' } },
+            dispatches: { orderBy: { dispatchDate: 'desc' } },
           },
-          orderBy: { createdAt: 'asc' },
-        },
-        transactions: {
+        });
+
+        if (!order) {
+          throw new NotFoundException(`Sales Order "${idOrSoNumber}" not found`);
+        }
+
+        const flow = this.productionFlowService.computeOrderFlow(order);
+
+        const yarnRequirements = order.yarnRequirements.map((req) => {
+          const requiredKg = Number(req.requiredKg);
+          const txIssued = req.transactions.reduce(
+            (acc, t) => acc + Number(t.kilos),
+            0,
+          );
+          const issuedKg = Math.max(txIssued, Number(req.issuedKg));
+          const ceiling103Kg = Number((requiredKg * 1.03).toFixed(4));
+          const remainingKg = Math.max(0, Number((requiredKg - issuedKg).toFixed(4)));
+          const fulfillmentPct =
+            requiredKg > 0 ? Number(((issuedKg / requiredKg) * 100).toFixed(2)) : 0;
+
+          return {
+            id: req.id,
+            salesOrderId: req.salesOrderId,
+            soNumber: req.soNumber,
+            purchaseOrderId: req.purchaseOrderId,
+            poNumber: req.purchaseOrder?.poNumber || req.poNumber,
+            yarnCount: req.yarnCount,
+            purpose: req.purpose,
+            quality: req.quality,
+            size: req.size,
+            useFor: req.useFor,
+            pcs: req.pcs,
+            requiredKg,
+            issuedKg,
+            ceiling103Kg,
+            remainingKg,
+            fulfillmentPct,
+            status:
+              issuedKg >= requiredKg - 0.0001
+                ? 'COMPLETED'
+                : issuedKg > 0
+                  ? 'PARTIAL'
+                  : 'PENDING',
+            notes: req.notes,
+            transactions: req.transactions.map((t) => ({
+              id: t.id,
+              transactionNumber: t.transactionNumber,
+              transactionDate: t.transactionDate,
+              lotNumber: t.lot?.lotNumber || null,
+              kilos: Number(t.kilos),
+              bags: t.bags,
+              createdByName: t.createdBy
+                ? `${t.createdBy.firstName} ${t.createdBy.lastName}`
+                : null,
+            })),
+          };
+        });
+
+        const activityHistory = await this.prisma.auditLog.findMany({
+          where: {
+            entityType: 'SalesOrder',
+            entityId: order.id,
+          },
           include: {
-            lot: { select: { lotNumber: true } },
-            party: { select: { name: true, code: true } },
+            user: { select: { firstName: true, lastName: true, email: true } },
           },
-          orderBy: { transactionDate: 'desc' },
-        },
-        beams: { orderBy: { createdAt: 'desc' } },
-        loomAllocations: { orderBy: { weekStart: 'desc' } },
-        stageRows: { orderBy: { date: 'desc' } },
-        trimItems: { orderBy: { createdAt: 'asc' } },
-        dispatches: { orderBy: { dispatchDate: 'desc' } },
+          orderBy: { timestamp: 'desc' },
+          take: 30,
+        });
+
+        return {
+          ...order,
+          orderValue: order.orderValue ? Number(order.orderValue) : null,
+          status: flow.rolledUpStatus,
+          currentStage: flow.currentStage,
+          balancePcs: flow.balancePcs,
+          blocker: flow.blocker,
+          flowCheck: flow.flowCheck,
+          metrics: flow.metrics,
+          flow,
+          yarnRequirements,
+          activityHistory,
+        };
       },
-    });
-
-    if (!order) {
-      throw new NotFoundException(`Sales Order "${idOrSoNumber}" not found`);
-    }
-
-    const flow = this.productionFlowService.computeOrderFlow(order);
-
-    const yarnRequirements = order.yarnRequirements.map((req) => {
-      const requiredKg = Number(req.requiredKg);
-      const txIssued = req.transactions.reduce(
-        (acc, t) => acc + Number(t.kilos),
-        0,
-      );
-      const issuedKg = Math.max(txIssued, Number(req.issuedKg));
-      const ceiling103Kg = Number((requiredKg * 1.03).toFixed(4));
-      const remainingKg = Math.max(0, Number((requiredKg - issuedKg).toFixed(4)));
-      const fulfillmentPct =
-        requiredKg > 0 ? Number(((issuedKg / requiredKg) * 100).toFixed(2)) : 0;
-
-      return {
-        id: req.id,
-        salesOrderId: req.salesOrderId,
-        soNumber: req.soNumber,
-        purchaseOrderId: req.purchaseOrderId,
-        poNumber: req.purchaseOrder?.poNumber || req.poNumber,
-        yarnCount: req.yarnCount,
-        purpose: req.purpose,
-        quality: req.quality,
-        size: req.size,
-        useFor: req.useFor,
-        pcs: req.pcs,
-        requiredKg,
-        issuedKg,
-        ceiling103Kg,
-        remainingKg,
-        fulfillmentPct,
-        status:
-          issuedKg >= requiredKg - 0.0001
-            ? 'COMPLETED'
-            : issuedKg > 0
-              ? 'PARTIAL'
-              : 'PENDING',
-        notes: req.notes,
-        transactions: req.transactions.map((t) => ({
-          id: t.id,
-          transactionNumber: t.transactionNumber,
-          transactionDate: t.transactionDate,
-          lotNumber: t.lot?.lotNumber || null,
-          kilos: Number(t.kilos),
-          bags: t.bags,
-          createdByName: t.createdBy
-            ? `${t.createdBy.firstName} ${t.createdBy.lastName}`
-            : null,
-        })),
-      };
-    });
-
-    const activityHistory = await this.prisma.auditLog.findMany({
-      where: {
-        entityType: 'SalesOrder',
-        entityId: order.id,
-      },
-      include: {
-        user: { select: { firstName: true, lastName: true, email: true } },
-      },
-      orderBy: { timestamp: 'desc' },
-      take: 30,
-    });
-
-    return {
-      ...order,
-      orderValue: order.orderValue ? Number(order.orderValue) : null,
-      status: flow.rolledUpStatus,
-      currentStage: flow.currentStage,
-      balancePcs: flow.balancePcs,
-      blocker: flow.blocker,
-      flowCheck: flow.flowCheck,
-      metrics: flow.metrics,
-      flow,
-      yarnRequirements,
-      activityHistory,
-    };
+      300,
+    );
   }
 
   async create(dto: CreateOrderDto, userId?: string) {

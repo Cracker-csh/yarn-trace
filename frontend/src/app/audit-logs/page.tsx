@@ -158,52 +158,36 @@ export default function AuditLogsPage() {
       />
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
         <Card className="min-w-0">
-          <CardContent className="pt-6">
+          <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Total Logged Events
-                </p>
-                <p className="text-2xl font-bold text-slate-900 mt-1 break-words">{totalCount}</p>
-              </div>
-              <div className="h-10 w-10 rounded-lg bg-brand-50 flex items-center justify-center text-brand-600 shrink-0">
-                <Activity className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Total Logged Events</span>
+              <Activity className="h-4 w-4 text-slate-400 shrink-0" />
             </div>
+            <p className="font-display text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
+              {totalCount.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="min-w-0">
-          <CardContent className="pt-6">
+          <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Ledger Status
-                </p>
-                <p className="text-2xl font-bold text-emerald-600 mt-1 break-words">Active</p>
-              </div>
-              <div className="h-10 w-10 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Ledger Status</span>
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             </div>
+            <p className="font-display text-xl font-semibold text-emerald-700 mt-1.5">Active</p>
           </CardContent>
         </Card>
 
         <Card className="min-w-0">
-          <CardContent className="pt-6">
+          <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                  Security Model
-                </p>
-                <p className="text-2xl font-bold text-slate-900 mt-1 break-words">Immutable</p>
-              </div>
-              <div className="h-10 w-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
-                <Shield className="h-5 w-5" />
-              </div>
+              <span className="text-xs font-medium text-slate-500">Security Model</span>
+              <Shield className="h-4 w-4 text-slate-400 shrink-0" />
             </div>
+            <p className="font-display text-xl font-semibold text-slate-900 mt-1.5">Immutable</p>
           </CardContent>
         </Card>
       </div>
